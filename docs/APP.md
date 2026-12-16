@@ -151,13 +151,13 @@ Column(fillMaxSize, background = palette.background, padding 12.dp)
  ├─ Hud                         score / level / lines in one row
  ├─ Row(weight 1f, fillMaxWidth, spacedBy 8.dp)
  │   ├─ Column(width 56.dp)      "HOLD" label (textMuted, 12.sp) + PiecePreview(hold, dimmed = !holdAvailable), fillMaxWidth, square
- │   ├─ Playfield                weight(1f).aspectRatio(0.5f, matchHeightConstraintsFirst = true), testTag "playfield"
+ │   ├─ Playfield                weight(1f, fill = false).aspectRatio(0.5f, matchHeightConstraintsFirst = true), testTag "playfield"
  │   └─ Column(width 56.dp)      "NEXT" label + 5 PiecePreview squares: the first fillMaxWidth(1f), the rest fillMaxWidth(0.7f), centered
  └─ ControlButtons              height 72.dp (hidden when the control scheme is GESTURES, from M4)
 ```
 
 The outer Column also applies `Modifier.safeDrawingPadding()` so nothing sits under the system bars.
-The Row centers its children horizontally. The side columns have a fixed 56.dp width so the labels
+The Row centers its children horizontally and aligns them to the top (`Alignment.Top`). The side columns have a fixed 56.dp width so the labels
 never wrap; the Playfield takes the remaining width or the full height, whichever gives the smaller
 1:2 rectangle (`aspectRatio` falls back to the width constraint when the height-first size does not fit).
 
