@@ -64,6 +64,19 @@ class AutoShiftTest {
     }
 
     @Test
+    fun releasingBothDirectionsLeavesNothingActiveAndNoMoves() {
+        val shift = AutoShift(dasMs = 170, arrMs = 50)
+
+        shift.press(Direction.LEFT)
+        shift.press(Direction.RIGHT)
+        shift.release(Direction.LEFT)
+        shift.release(Direction.RIGHT)
+
+        assertNull(shift.active)
+        assertEquals(emptyList(), shift.run(500))
+    }
+
+    @Test
     fun noMovesAfterRelease() {
         val shift = AutoShift(dasMs = 170, arrMs = 50)
 
