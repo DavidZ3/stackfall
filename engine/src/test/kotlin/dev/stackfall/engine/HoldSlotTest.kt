@@ -41,4 +41,22 @@ class HoldSlotTest {
         assertEquals(PieceType.I, slot.held)
         assertFalse(slot.available)
     }
+
+    @Test
+    fun restoreSetsHeldPieceAndUnavailableState() {
+        val slot = HoldSlot()
+        slot.restore(PieceType.T, available = false)
+        assertEquals(PieceType.T, slot.held)
+        assertFalse(slot.available)
+        assertNull(slot.hold(PieceType.I))
+    }
+
+    @Test
+    fun restoreWithEmptySlotClearsPreviousHold() {
+        val slot = HoldSlot()
+        slot.hold(PieceType.T)
+        slot.restore(null, available = true)
+        assertNull(slot.held)
+        assertEquals(HoldOutcome(previouslyHeld = null), slot.hold(PieceType.I))
+    }
 }

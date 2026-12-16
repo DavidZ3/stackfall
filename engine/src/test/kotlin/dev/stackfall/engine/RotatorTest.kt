@@ -90,4 +90,70 @@ class RotatorTest {
             }
         }
     }
+
+    @Test
+    fun jlstzKickTableMatchesSectionNine() {
+        val expected = mapOf(
+            (Rotation.SPAWN to Rotation.RIGHT) to listOf(Cell(0, 0), Cell(-1, 0), Cell(-1, 1), Cell(0, -2), Cell(-1, -2)),
+            (Rotation.RIGHT to Rotation.SPAWN) to listOf(Cell(0, 0), Cell(1, 0), Cell(1, -1), Cell(0, 2), Cell(1, 2)),
+            (Rotation.RIGHT to Rotation.REVERSE) to listOf(Cell(0, 0), Cell(1, 0), Cell(1, -1), Cell(0, 2), Cell(1, 2)),
+            (Rotation.REVERSE to Rotation.RIGHT) to listOf(Cell(0, 0), Cell(-1, 0), Cell(-1, 1), Cell(0, -2), Cell(-1, -2)),
+            (Rotation.REVERSE to Rotation.LEFT) to listOf(Cell(0, 0), Cell(1, 0), Cell(1, 1), Cell(0, -2), Cell(1, -2)),
+            (Rotation.LEFT to Rotation.REVERSE) to listOf(Cell(0, 0), Cell(-1, 0), Cell(-1, -1), Cell(0, 2), Cell(-1, 2)),
+            (Rotation.LEFT to Rotation.SPAWN) to listOf(Cell(0, 0), Cell(-1, 0), Cell(-1, -1), Cell(0, 2), Cell(-1, 2)),
+            (Rotation.SPAWN to Rotation.LEFT) to listOf(Cell(0, 0), Cell(1, 0), Cell(1, 1), Cell(0, -2), Cell(1, -2)),
+        )
+        assertEquals(expected, Rotator.kicksJlstz)
+    }
+
+    @Test
+    fun iKickTableMatchesSectionNine() {
+        val expected = mapOf(
+            (Rotation.SPAWN to Rotation.RIGHT) to listOf(Cell(0, 0), Cell(-2, 0), Cell(1, 0), Cell(-2, -1), Cell(1, 2)),
+            (Rotation.RIGHT to Rotation.SPAWN) to listOf(Cell(0, 0), Cell(2, 0), Cell(-1, 0), Cell(2, 1), Cell(-1, -2)),
+            (Rotation.RIGHT to Rotation.REVERSE) to listOf(Cell(0, 0), Cell(-1, 0), Cell(2, 0), Cell(-1, 2), Cell(2, -1)),
+            (Rotation.REVERSE to Rotation.RIGHT) to listOf(Cell(0, 0), Cell(1, 0), Cell(-2, 0), Cell(1, -2), Cell(-2, 1)),
+            (Rotation.REVERSE to Rotation.LEFT) to listOf(Cell(0, 0), Cell(2, 0), Cell(-1, 0), Cell(2, 1), Cell(-1, -2)),
+            (Rotation.LEFT to Rotation.REVERSE) to listOf(Cell(0, 0), Cell(-2, 0), Cell(1, 0), Cell(-2, -1), Cell(1, 2)),
+            (Rotation.LEFT to Rotation.SPAWN) to listOf(Cell(0, 0), Cell(1, 0), Cell(-2, 0), Cell(1, -2), Cell(-2, 1)),
+            (Rotation.SPAWN to Rotation.LEFT) to listOf(Cell(0, 0), Cell(-1, 0), Cell(2, 0), Cell(-1, 2), Cell(2, -1)),
+        )
+        assertEquals(expected, Rotator.kicksI)
+    }
+
+    @Test
+    fun tSpawnRotatesCounterClockwiseWithoutKick() {
+        val result = Rotator.rotate(Board.empty(), ActivePiece(PieceType.T, Rotation.SPAWN, 3, 17), clockwise = false)
+        assertEquals(ActivePiece(PieceType.T, Rotation.LEFT, 3, 17), result)
+    }
+
+    @Test
+    fun jSpawnRotatesCounterClockwiseWithoutKick() {
+        val result = Rotator.rotate(Board.empty(), ActivePiece(PieceType.J, Rotation.SPAWN, 3, 17), clockwise = false)
+        assertEquals(ActivePiece(PieceType.J, Rotation.LEFT, 3, 17), result)
+    }
+
+    @Test
+    fun tRightKicksRightOffLeftWallCounterClockwise() {
+        val result = Rotator.rotate(Board.empty(), ActivePiece(PieceType.T, Rotation.RIGHT, -1, 5), clockwise = false)
+        assertEquals(ActivePiece(PieceType.T, Rotation.SPAWN, 0, 5), result)
+    }
+
+    @Test
+    fun sLeftKicksLeftOffRightWallCounterClockwise() {
+        val result = Rotator.rotate(Board.empty(), ActivePiece(PieceType.S, Rotation.LEFT, 8, 5), clockwise = false)
+        assertEquals(ActivePiece(PieceType.S, Rotation.REVERSE, 7, 5), result)
+    }
+
+    @Test
+    fun iRightRotatesCounterClockwiseWithoutKick() {
+        val result = Rotator.rotate(Board.empty(), ActivePiece(PieceType.I, Rotation.RIGHT, 3, 10), clockwise = false)
+        assertEquals(ActivePiece(PieceType.I, Rotation.SPAWN, 3, 10), result)
+    }
+
+    @Test
+    fun iSpawnKicksOffFloorCounterClockwiseWithTest3() {
+        val result = Rotator.rotate(Board.empty(), ActivePiece(PieceType.I, Rotation.SPAWN, 3, -2), clockwise = false)
+        assertEquals(ActivePiece(PieceType.I, Rotation.LEFT, 2, 0), result)
+    }
 }
