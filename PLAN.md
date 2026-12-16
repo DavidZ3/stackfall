@@ -1,0 +1,135 @@
+# Stackfall: plan and strategy
+
+Stackfall is a falling-block puzzle game for Android: seven four-cell pieces drop
+into a 10-wide well, the player moves and rotates them, and full rows clear.
+
+## Identity and ground rules
+
+The mechanics of the genre are fair game. The branding of the famous original is
+not, and its owners actively enforce their trademark and trade dress, especially on
+app stores. So:
+
+- Original name (Stackfall, a working title) everywhere: app name, package, icon, store text.
+- Original look: our own palette and block style, not the classic per-piece colors.
+- Original audio: our own sound effects; no folk-tune theme music.
+- In code, the pieces are just `Piece` / `PieceType` (I, O, T, S, Z, J, L as shape names).
+
+## Tech stack
+
+| Concern | Choice | Why |
+|---|---|---|
+| Language | Kotlin | First-class on Android, great for a pure-logic core |
+| UI | Jetpack Compose + `Canvas` | One toolkit for menus and the playfield; `Canvas` is plenty fast for a 10x20 grid |
+| Game loop | Coroutine driven by `withFrameNanos` | Syncs to display vsync, stops automatically when the screen is not visible |
+| State | `ViewModel` + `StateFlow` of immutable snapshots | Survives rotation; one-way data flow |
+| Persistence | Jetpack DataStore | Settings and high scores |
+| Audio | `SoundPool` | Low-latency short effects |
+| Build | Gradle Kotlin DSL + version catalog | Current Android standard |
+| Tests | JUnit 5 / kotlin.test for the engine, Compose UI test for a smoke test | Engine logic is where the bugs live |
+| SDK | minSdk 26, compile/target the newest installed platform (install android-36) | Covers ~all active devices; meets Play target rules |
+
+Local environment notes: Android Studio 2026.1 and the SDK are installed. The `java`
+on PATH is Java 8, which is too old for Gradle builds; command-line builds should use
+Android Studio's bundled JDK 21 (`C:\Program Files\Android\Android Studio\jbr`) via
+`JAVA_HOME`. No emulator (AVD) exists yet; create one from the android-36 system
+image, or use a phone over USB/wireless `adb`.
+
+## Architecture
+
+Two Gradle modules, so the game rules never depend on Android:
+
+```
+stackfall/
+  engine/            pure Kotlin/JVM library, no Android imports
+    Board            10 x 40 cell grid (20 visible, rest is spawn buffer)
+    PieceType, Piece shapes, rotation states, position
+    Rotation         rotation with wall-kick tables (I piece has its own table)
+    Randomizer       7-bag shuffler with an injectable seed
+    Gravity          level -> fall speed curve
+    Scoring          line clears, drops, combos, back-to-back
+    Game             state machine: tick(dtMs, input) -> GameSnapshot + events
+  app/               Android application
+    GameViewModel    owns Game, runs the frame loop, exposes StateFlow<GameSnapshot>
+    ui/              GameScreen (Canvas), MenuScreen, PauseOverlay, GameOverScreen, Settings
+    input/           touch gestures and on-screen buttons -> engine Input
+    audio/, haptics/ react to engine events (LineClear, Lock, LevelUp, GameOver)
+    data/            DataStore repositories for settings and scores
+```
+
+Key design decisions:
+
+1. **Deterministic engine.** Time and randomness are inputs (`dtMs`, seed). The same
+   seed plus the same input log always produces the same game. This makes the engine
+   fully unit-testable and enables replays later.
+2. **Engine owns timing rules.** Gravity, lock delay, and auto-repeat for held
+   left/right (DAS/ARR) live in the engine as state driven by `tick`. The UI only
+   reports "left pressed / released", which keeps feel consistent and testable.
+3. **Events, not callbacks.** Each tick returns events (`Locked`, `LinesCleared(n)`,
+   `LevelUp`, `GameOver`). Audio, haptics, and animations subscribe to those.
+4. **Immutable snapshots for rendering.** The renderer draws whatever snapshot it is
+   handed; it never mutates game state.
+5. **Readable board fixtures in tests**, for example:
+   ```
+   ..........
+   ....T.....
+   ###TTT.###
+   ```
+
+## Gameplay spec (v1)
+
+- 10 x 20 visible well, pieces spawn centered above it.
+- 7-bag randomizer, 5-piece next queue, hold (once per piece), ghost piece.
+- Rotation both directions with standard wall kicks so rotation feels modern.
+- Soft drop, hard drop.
+- Lock delay 500 ms, reset on move/rotate, capped at 15 resets per piece.
+- Level up every 10 lines; gravity speeds up per level.
+- Scoring: 100 / 300 / 500 / 800 x level for 1-4 lines, plus drop points, combo bonus,
+  back-to-back bonus for consecutive 4-line clears.
+- Game over when a new piece cannot spawn.
+- Mode: Marathon (endless). Pause and auto-pause when the app is backgrounded.
+
+## Controls
+
+Default is gesture-based with an option for on-screen buttons:
+
+- Drag horizontally: move one column per cell-width dragged.
+- Tap: rotate clockwise (tap left third of the screen: counter-clockwise).
+- Drag down slowly: soft drop. Fast flick down: hard drop.
+- Flick up: hold.
+- Haptic tick on lock and line clear (toggleable).
+- Later: hardware keyboard and game controller support (cheap with Compose key events).
+
+## Milestones
+
+Each milestone ends with something you can run, and a commit.
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | Scaffold | Gradle project with `:engine` and `:app`, blank Compose screen runs on emulator/phone, one engine test passes, GitHub Actions runs `test` + `assembleDebug` |
+| M1 | Engine core (test-first) | Spawn, move, rotate with kicks, gravity, lock delay, line clear, bag, hold, scoring, game over: all covered by unit tests |
+| M2 | Playable | Canvas renders well, active piece, ghost, next queue, hold, score; simple buttons drive it; a full game is playable on a phone |
+| M3 | Feel | Gesture controls, DAS/ARR tuning, line-clear animation, haptics |
+| M4 | Game shell | Main menu, pause/resume, game over screen, high scores, settings (controls, haptics, sound, ghost on/off) |
+| M5 | Polish | Sound effects, color themes, app icon, splash, dark mode, tablet/landscape layout |
+| M6 | Release | R8 minified signed release build, APK published on GitHub Releases; Play Store listing optional |
+
+Stretch goals after v1: T-spin detection and scoring, Sprint (40 lines, timed) and Zen
+modes, replays from input logs, controller support, statistics screen.
+
+## Risks and how we handle them
+
+- **Game feel** (input lag, sluggish rotation) is what makes or breaks this genre.
+  Mitigation: engine-owned timing, frame-synced loop, tunable DAS/ARR/lock delay in
+  settings, test on a real phone early (end of M2).
+- **Gesture ambiguity** (tap vs. drag vs. flick). Mitigation: explicit thresholds in
+  one `GestureController`, unit-tested with synthetic touch sequences; buttons as fallback.
+- **Frame drops from Compose recomposition.** Mitigation: draw the well in a single
+  `Canvas` reading the snapshot inside the draw phase, so only drawing reruns each frame.
+- **Trademark trouble on publishing.** Mitigation: the identity rules above.
+
+## Open questions
+
+- Final name (Stackfall is a placeholder).
+- Gestures or buttons as the default control scheme?
+- Personal sideload only, or aim for a Play Store release (needs a developer account,
+  privacy policy, and store assets)?
