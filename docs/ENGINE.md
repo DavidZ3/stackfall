@@ -195,11 +195,15 @@ Golden values: `Rng(0)` first three `nextLong()` are
   then add the list to the bag in order. Return and remove the first element.
 - Golden values: seed 42 gives the first 21 pieces `IOJLZSTIOJSTLZLITOJSZ`;
   seed 7 gives the first 14 pieces `LJTOSIZOZJITSL`.
+- Restore support (added by #37, `internal`): `remaining` (the bag contents, at most 7, no
+  duplicates), `rngState`, and `restore(rngState, remaining)`, which requires
+  `remaining.size <= 7` and no duplicates. `PieceQueue.restore(randomizer, preview)` requires a
+  non-empty preview and pulls nothing from the randomizer.
 
 `class PieceQueue(private val randomizer: BagRandomizer, val previewSize: Int = 5)`
 (file `PieceQueue.kt`):
 
-- On construction, pulls `previewSize` pieces from the randomizer.
+- On construction, `require(previewSize > 0)`, then pulls `previewSize` pieces from the randomizer.
 - `val preview: List<PieceType>`: the next `previewSize` pieces, soonest first (always full).
 - `fun take(): PieceType`: removes and returns the first preview piece, then pulls one more
   from the randomizer so the preview stays full.
