@@ -50,6 +50,7 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
                 .background(palette.background)
                 .safeDrawingPadding()
                 .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Hud(
                 score = snapshot.score,
