@@ -219,8 +219,10 @@ Constants (dp values are converted with `px = dp * density`):
 
 Screen coordinates: x grows right, **y grows down** (Android convention).
 
-Construction: `require(widthPx > 0f && cellWidthPx > 0f && density > 0f)`. The composable creates
-(or recreates) the controller only after it has a non-zero measured size.
+Construction: `require(widthPx >= 1f && cellWidthPx >= 1f && density > 0f)`. (At least 1 px per
+cell, because a smaller step can be lost to float rounding when added to a screen coordinate, and
+the horizontal step loop would never end.) The composable creates (or recreates) the controller
+only once the measured width is at least 10 px, so `cellWidthPx = widthPx / 10` is at least 1 px.
 
 - `onDown`: remember start point and time, `anchorX = x`, `axis = UNDECIDED`,
   `softDropping = false`, clear velocity samples, add a sample. Returns empty.
