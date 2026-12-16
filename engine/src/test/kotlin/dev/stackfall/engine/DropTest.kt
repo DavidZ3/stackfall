@@ -27,6 +27,28 @@ class DropTest {
     }
 
     @Test
+    fun tSpawnStopsOnCellUnderItsRightArm() {
+        // Single filled cell at (5, 0). The T's right arm is local (2, 1), so at x = 3 it sits
+        // at column 5. The piece's bottom row can reach y = 1, so it stops at y = 0.
+        val board = Board.fromText(".....#....")
+        val piece = ActivePiece(PieceType.T, Rotation.SPAWN, 3, 10)
+        assertEquals(10, board.dropDistance(piece))
+        assertEquals(ActivePiece(PieceType.T, Rotation.SPAWN, 3, 0), board.ghostOf(piece))
+    }
+
+    @Test
+    fun sSpawnLandsWithItsLowCellOnStack() {
+        // Filled cell at (3, 5). The S's low cell (local (0, 1)) sits at column 3, so the
+        // piece stops with that cell at y = 6, meaning y = 5 for the piece.
+        val board = Board.fromText(
+            "...#......\n..........\n..........\n..........\n..........\n..........",
+        )
+        val piece = ActivePiece(PieceType.S, Rotation.SPAWN, 3, 20)
+        assertEquals(15, board.dropDistance(piece))
+        assertEquals(ActivePiece(PieceType.S, Rotation.SPAWN, 3, 5), board.ghostOf(piece))
+    }
+
+    @Test
     fun pieceRestingOnFloorHasZeroDistanceAndGhostEqualsPiece() {
         val piece = ActivePiece(PieceType.O, Rotation.SPAWN, 4, 0)
         assertEquals(0, Board.empty().dropDistance(piece))
