@@ -29,6 +29,8 @@ You are implementing one GitHub issue in this repo. Follow these steps exactly.
 - Run Gradle through the wrapper from the repo root: `./gradlew <task>` (Git Bash) or
   `.\gradlew.bat <task>` (PowerShell).
 - Useful tasks: `:engine:test`, `:app:testDebugUnitTest`, `test`, `lint`, `assembleDebug`.
+- Do not rely on `python` being available (on this machine it may be a Windows Store stub).
+  Read test results from `build/test-results/**/TEST-*.xml` with `grep`, or from the Gradle output.
 
 ## 3. Doing the work
 
@@ -45,7 +47,9 @@ You are implementing one GitHub issue in this repo. Follow these steps exactly.
 3. Touch only the files the issue lists under **Files**. If you truly need another file,
    say why in the pull request.
 4. Write the tests the issue lists. Where an issue gives exact expected values, use exactly
-   those values. Prefer writing the test first, watching it fail, then implementing.
+   those values. Prefer writing the test first, watching it fail, then implementing. When the
+   class does not exist yet, a compile error ("Unresolved reference") counts as the failing
+   step; do not write stubs just to get an assertion failure.
 5. Do not edit `docs/ENGINE.md`, `docs/APP.md`, `PLAN.md` or this file unless the issue
    says so. If the spec is wrong, stop and comment on the issue.
 6. Do not add dependencies that are not in `gradle/libs.versions.toml` unless the issue says so.
@@ -96,10 +100,11 @@ new warning your change introduced, must be fixed or explained in the PR.
 
 ## 6. Commit and pull request
 
-- Small commits with imperative messages that end with the issue number, for example
-  `Add Board text fixtures (#6)`.
-- Push the branch and open a PR against main:
-  `gh pr create --repo DavidZ3/stackfall --fill --body "Closes #<number>"` (edit the body to
-  add a short summary of what changed and how you verified it).
+- Commits with imperative messages that end with the issue number, for example
+  `Add Board text fixtures (#6)`. One commit per issue is fine when the pieces only compile together.
+- Push the branch (`git push -u origin <branch>`) and open a PR against main:
+  `gh pr create --repo DavidZ3/stackfall --base main --title "<issue title> (#<number>)" --body "<body>"`.
+  The body starts with `Closes #<number>`, then a short summary, the verification you ran with
+  results, and anything you skipped or were unsure about.
 - Do not merge the PR yourself. Do not push to main directly. Do not push tags.
 - If a step failed or you skipped something, say so plainly in the PR body.

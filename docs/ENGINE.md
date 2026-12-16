@@ -32,7 +32,7 @@ If an issue and this document disagree, stop and ask: do not guess.
 ## 3. Piece types and shapes
 
 ```kotlin
-enum class PieceType { I, O, T, S, Z, J, L }   // this exact order; the randomizer depends on it
+enum class PieceType(val boxSize: Int) { I(4), O(2), T(3), S(3), Z(3), J(3), L(3) }   // this exact order; the randomizer depends on it
 enum class Rotation { SPAWN, RIGHT, REVERSE, LEFT }
 ```
 
@@ -321,6 +321,8 @@ State: `leftHeld`, `rightHeld`, `active: Direction?`, `elapsedMs: Int`.
 
 - `fun press(direction: Direction): Shift`: mark it held, `active = direction`,
   `elapsedMs = 0`, return `Shift(direction, toWall = false)` (the caller moves one column now).
+  Pressing a direction that is already held behaves exactly like a fresh press (the UI never
+  sends key repeats, so this only matters for robustness).
 - `fun release(direction: Direction)`: mark it not held. If `active == direction`: if the
   other direction is still held, `active = other` and `elapsedMs = 0` (no immediate move);
   otherwise `active = null`.
