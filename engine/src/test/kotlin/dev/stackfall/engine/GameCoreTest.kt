@@ -230,6 +230,36 @@ class GameCoreTest {
     }
 
     @Test
+    fun rotationBetweenLowestRowAndOldRowIsNotNewLowestRow() {
+        // Lowest row is 17 (spawn). The first RotateCw fails kicks (0,0), (-2,0), (1,0), (-2,-1) on (5,18), (3,18),
+        // (6,18), (3,18), and takes kick (1,2): RIGHT at (4,19), column 6 rows 19..22. Row 19 is above lowestY 17.
+        // The second RotateCw (RIGHT to REVERSE, ENGINE 9) fails kicks (0,0), (-1,0), (2,0), (-1,2) on (5,20),
+        // (5,20), (8,20), (4,22), and takes kick (2,-1): REVERSE at (6,18), cells on row 19. Row 18 is between
+        // lowestY 17 and the old row 19. The rule compares with lowestY, so there is no new low: resets keep
+        // counting (2) and the timer is 0 (grounded on (6,18), so the rotation itself reset it).
+        val game = Game(
+            GameConfig(seed = 42),
+            boardOf(
+                18 to "...#.##...",
+                20 to ".....#..#.",
+                22 to "....#.....",
+            ),
+        )
+        game.start()
+        game.tick(0, listOf(Input.RotateCw))
+        assertEquals(ActivePiece(PieceType.I, Rotation.RIGHT, 4, 19), game.snapshot().active)
+        assertEquals(1, game.save().lockResets)
+
+        val second = game.tick(0, listOf(Input.RotateCw))
+        assertEquals(listOf<GameEvent>(GameEvent.Rotated), second.events)
+        assertEquals(ActivePiece(PieceType.I, Rotation.REVERSE, 6, 18), second.snapshot.active)
+        val saved = game.save()
+        assertEquals(17, saved.lowestY)
+        assertEquals(2, saved.lockResets)
+        assertEquals(0, saved.lockTimerMs)
+    }
+
+    @Test
     fun rotationInPlaceOnGroundedPieceCountsOneReset() {
         // The piece rests on (4,18). Rotating in place (kick (0,0)) is a successful rotation while grounded.
         // Its lowest row does not change, so the reset count must be 1, not cleared.
@@ -302,7 +332,48 @@ class GameCoreTest {
     }
 
     @Test
-    fun levelTwoFallsOneRowAfter793Ms() {
+    fun autoShiftSlideToWallCountsAsGroundedReset() {
+        // arrMs 0 slides to the wall at 170 ms (DAS). Support (4,18) holds the piece at x 3 and x 2 (cols 2..5),
+        // but not at x 0 (cols 0..3). The slide starts grounded, so it is a reset; the piece then ends in the air.
+        val game = Game(GameConfig(seed = 42, arrMs = 0), boardOf(18 to "....#....."))
+        game.start()
+        game.tick(0, listOf(Input.MoveLeftPressed)) // x 2, grounded: reset 1
+        val slide = game.tick(170)
+        assertEquals(listOf<GameEvent>(GameEvent.Moved), slide.events)
+        assertEquals(ActivePiece(PieceType.I, Rotation.SPAWN, 0, 17), slide.snapshot.active)
+        assertEquals(2, game.save().lockResets)
+        assertEquals(0, game.save().lockTimerMs)
+    }
+
+    @Test
+    fun groundedTimeDoesNotBuildGravityProgress() {
+        // Level 10 is 64.151585 ms per row (ENGINE 8). The piece rests on (6,18) at x 3 for 100 ms, then slides to
+        // x 2 in the air. While grounded, the accumulator counts up and is zeroed when it crosses 64.15 (at 65 ms),
+        // so it is 35 when the piece leaves. The first row in the air then comes 30 ms later (35 + 30 = 65 > 64.15),
+        // and the second at 94 ms. Without the grounded zeroing the accumulator would be 100 and a row would fall
+        // at once. Checks at 20 ms and 40 ms keep clear of the 30 ms and 94 ms boundaries.
+        val game = Game(GameConfig(seed = 42, startLevel = 10), boardOf(18 to "......#..."))
+        game.start()
+        game.tick(100)
+        game.tick(0, listOf(Input.MoveLeftPressed, Input.MoveLeftReleased))
+        assertEquals(ActivePiece(PieceType.I, Rotation.SPAWN, 2, 17), game.snapshot().active)
+        assertEquals(17, game.tick(20).snapshot.active?.y)
+        assertEquals(16, game.tick(20).snapshot.active?.y)
+    }
+
+    @Test
+    fun fractionalGravityRemainderCarriesBetweenRows() {
+        // Level 3 is 617.796 ms per row (ENGINE 8). Row k lands at ceil(k * 617.796) ms, so row 15 lands at 9267 ms.
+        // Resetting the accumulator to 0 instead of subtracting the interval would land row 15 at 15 * 618 = 9270 ms.
+        // 9268 ms is 1.06 ms after the row-15 boundary and 2 ms before the drifted version, so it is not a tie.
+        val game = Game(GameConfig(seed = 42, startLevel = 3))
+        game.start()
+        game.tick(9268)
+        assertEquals(2, game.snapshot().active?.y)
+    }
+
+    @Test
+    fun levelTwoFallsOneRowBetween792And794Ms() {
         // Level 2 is 793 ms per row (ENGINE.md section 8). Boundary 793 is not tested; 792 and 794 are.
         val game = Game(GameConfig(seed = 42, startLevel = 2))
         game.start()

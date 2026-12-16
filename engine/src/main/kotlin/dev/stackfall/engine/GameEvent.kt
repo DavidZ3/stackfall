@@ -11,7 +11,7 @@ enum class GameOverReason {
 
 /** Something that happened during [Game.start] or [Game.tick]. */
 sealed interface GameEvent {
-    /** A new piece of [type] appeared at its spawn position, after a lock or a hold. */
+    /** A new piece of [type] appeared at its spawn position: the first piece from start, the next piece after a lock, or the piece taken from hold. */
     data class Spawned(val type: PieceType) : GameEvent
 
     /** The active piece moved one column, or slid to the wall for auto-shift. Emitted once per successful move. */
@@ -31,8 +31,9 @@ sealed interface GameEvent {
 
     /**
      * Full rows were removed. [rows] are the heights (y, 0 at the floor) of the cleared rows, ascending,
-     * before clearing. [points] include combo and back-to-back bonuses; [combo] and [backToBack] are the
-     * values after this lock.
+     * before clearing. [points] include combo and back-to-back bonuses. [combo] is the combo counter after
+     * this lock. [backToBack] is true when this clear itself earned the back-to-back bonus (a quad following
+     * another quad), not the chain state in the snapshot.
      */
     data class LinesCleared(val rows: List<Int>, val points: Int, val combo: Int, val backToBack: Boolean) : GameEvent
 
