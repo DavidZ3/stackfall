@@ -17,13 +17,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.stackfall.engine.GameStatus
+import dev.stackfall.input.gameGestures
 import dev.stackfall.ui.theme.DuskPalette
 import dev.stackfall.ui.theme.Palette
 
@@ -31,6 +36,7 @@ import dev.stackfall.ui.theme.Palette
 @Composable
 fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPalette) {
     val snapshot by viewModel.state.collectAsStateWithLifecycle()
+    var cellPx by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(viewModel) {
         viewModel.start()
@@ -55,7 +61,8 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
             Row(
                 Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .gameGestures(cellPx, viewModel::onInput),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
                 Column(Modifier.width(SIDE_COLUMN_WIDTH), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -74,7 +81,8 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
                     palette = palette,
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .aspectRatio(0.5f, matchHeightConstraintsFirst = true),
+                        .aspectRatio(0.5f, matchHeightConstraintsFirst = true)
+                        .onSizeChanged { cellPx = it.width / 10f },
                 )
                 Column(Modifier.width(SIDE_COLUMN_WIDTH), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("NEXT", color = palette.textMuted, fontSize = 12.sp)
