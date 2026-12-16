@@ -61,3 +61,31 @@ while ((& "$sdk\platform-tools\adb.exe" shell getprop sys.boot_completed).Trim()
 ```
 
 Wait for the boot to finish before running Gradle (a cold boot takes a few minutes). Run `adb emu kill` when you are done, because only one emulator should run at a time.
+
+### Release builds
+
+`assembleRelease` signs with your upload key when one is configured. When no signing input is
+configured it falls back to the debug key, so the release APK can always be installed for testing
+(but it is not suitable for publishing).
+
+The signing inputs are read from `keystore.properties` in the repo root, or from environment
+variables. A value in `keystore.properties` takes precedence over the environment variable.
+
+| Property in `keystore.properties` | Environment variable | Meaning |
+|---|---|---|
+| `storeFile` | `SIGNING_STORE_FILE` | Path to the keystore, relative to the repo root |
+| `storePassword` | `SIGNING_STORE_PASSWORD` | Keystore password |
+| `keyAlias` | `SIGNING_KEY_ALIAS` | Alias of the upload key |
+| `keyPassword` | `SIGNING_KEY_PASSWORD` | Password of the upload key |
+
+Example `keystore.properties` (keep it out of git; it is gitignored, and so are `*.jks` and `*.keystore`):
+
+```properties
+storeFile=../stackfall-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+The release signing config is used only when `storeFile` is set. Never commit the keystore or the
+passwords.
