@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -40,6 +41,16 @@ class BoardTest {
     @Test
     fun getOutsideBoardThrows() {
         assertFailsWith<IndexOutOfBoundsException> { Board.empty()[10, 0] }
+    }
+
+    @Test
+    fun getOutsideBoardThrowsOnEverySide() {
+        // 429496730 * 10 wraps to 4 in Int arithmetic, so an x-only guard would read cells[4].
+        val outside = listOf(-1 to 1, 0 to -1, 0 to 40, 9 to 40, 10 to 39, 0 to 429496730)
+        for ((x, y) in outside) {
+            assertFailsWith<IndexOutOfBoundsException>("get($x, $y)") { Board.empty()[x, y] }
+            assertFalse(Board.empty().isFree(x, y), "isFree($x, $y) should be false")
+        }
     }
 
     @Test
@@ -101,8 +112,31 @@ class BoardTest {
     }
 
     @Test
+    fun elevenCharacterLineThrows() {
+        assertFailsWith<IllegalArgumentException> { Board.fromText("...........") }
+    }
+
+    @Test
     fun unknownCharacterThrows() {
         assertFailsWith<IllegalArgumentException> { Board.fromText("x.........") }
+    }
+
+    @Test
+    fun lowercasePieceLetterThrows() {
+        assertFailsWith<IllegalArgumentException> { Board.fromText("t.........") }
+        assertFailsWith<IllegalArgumentException> { Board.fromText("o.........") }
+    }
+
+    @Test
+    fun everyPieceLetterParsesToItsType() {
+        val board = Board.fromText("IOTSZJL...")
+        val expected = listOf(
+            PieceType.I, PieceType.O, PieceType.T, PieceType.S,
+            PieceType.Z, PieceType.J, PieceType.L,
+        )
+        expected.forEachIndexed { x, type -> assertEquals(type, board[x, 0], "column $x") }
+        for (x in 7 until Board.WIDTH) assertNull(board[x, 0], "column $x")
+        assertEquals("IOTSZJL...", board.toText(rows = 1))
     }
 
     @Test
@@ -149,6 +183,42 @@ class BoardTest {
     }
 
     @Test
+    fun boardsDifferingInOneHiddenBufferCellAreNotEqual() {
+        val withCell = boardWith(Cell(0, 39) to PieceType.I)
+        assertNotEquals(Board.empty(), withCell)
+        assertNotEquals(withCell, Board.empty())
+    }
+
+    @Test
+    fun boardsWithSameShapeButDifferentTypeAreNotEqual() {
+        val oPiece = boardWith(Cell(0, 0) to PieceType.O)
+        val tPiece = boardWith(Cell(0, 0) to PieceType.T)
+        assertNotEquals(oPiece, tPiece)
+    }
+
+    @Test
+    fun boardIsNotEqualToNullOrOtherValues() {
+        val board = Board.fromText(sample)
+        assertFalse(board.equals(null))
+        assertFalse(board.equals(sample))
+    }
+
+    @Test
+    fun boardsDifferingInOneCellHaveDifferentHashCodes() {
+        // The hash is a sum of per-cell terms, so a single filled cell changes it. Enum hash
+        // codes are identity-based, but a HotSpot identity hash is never 0, so this cannot collide.
+        val empty = Board.empty()
+        val withCell = boardWith(Cell(0, 39) to PieceType.I)
+        assertNotEquals(empty.hashCode(), withCell.hashCode())
+    }
+
+    @Test
+    fun toStringMatchesToText() {
+        val board = Board.fromText(sample)
+        assertEquals(board.toText(), board.toString())
+    }
+
+    @Test
     fun fromCellsRejectsWrongSize() {
         assertFailsWith<IllegalArgumentException> {
             Board.fromCells(List(Board.WIDTH * Board.HEIGHT - 1) { null })
@@ -161,5 +231,11 @@ class BoardTest {
         val board = Board.fromCells(list)
         list[0] = PieceType.L
         assertNull(board[0, 0])
+    }
+
+    private fun boardWith(vararg placed: Pair<Cell, PieceType>): Board {
+        val cells = MutableList<PieceType?>(Board.WIDTH * Board.HEIGHT) { null }
+        for ((cell, type) in placed) cells[cell.y * Board.WIDTH + cell.x] = type
+        return Board.fromCells(cells)
     }
 }

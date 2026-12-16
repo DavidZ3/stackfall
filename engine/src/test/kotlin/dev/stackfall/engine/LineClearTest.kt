@@ -2,6 +2,7 @@ package dev.stackfall.engine
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LineClearTest {
@@ -22,6 +23,28 @@ class LineClearTest {
             """.trimIndent(),
         )
         assertEquals(listOf(0, 2), board.fullRows())
+    }
+
+    @Test
+    fun rowsMissingOneCellAreNotFull() {
+        val board = Board.fromText(
+            """
+            #########.
+            .#########
+            #####.####
+            ##########
+            """.trimIndent(),
+        )
+        assertEquals(listOf(0), board.fullRows())
+        assertEquals(
+            """
+            ..........
+            #########.
+            .#########
+            #####.####
+            """.trimIndent(),
+            board.clearRows(listOf(0)).toText(rows = 4, shapeOnly = true),
+        )
     }
 
     @Test
@@ -82,6 +105,33 @@ class LineClearTest {
         val cleared = board.clearRows(board.fullRows())
         assertEquals(PieceType.T, cleared[3, 24])
         assertTrue(cleared.fullRows().isEmpty())
+    }
+
+    @Test
+    fun fullRowAtTopOfWellIsReportedAndCleared() {
+        val cells = MutableList<PieceType?>(Board.WIDTH * Board.HEIGHT) { null }
+        for (x in 0 until Board.WIDTH) cells[39 * Board.WIDTH + x] = PieceType.O
+        val board = Board.fromCells(cells)
+
+        assertEquals(listOf(39), board.fullRows())
+        val cleared = board.clearRows(board.fullRows())
+        assertTrue(cleared.fullRows().isEmpty())
+        for (x in 0 until Board.WIDTH) assertNull(cleared[x, 39], "column $x")
+    }
+
+    @Test
+    fun clearingLowRowMovesHighCellsDownByOne() {
+        val cells = MutableList<PieceType?>(Board.WIDTH * Board.HEIGHT) { null }
+        for (x in 0 until Board.WIDTH) cells[x] = PieceType.O
+        cells[39 * Board.WIDTH] = PieceType.T
+        cells[35 * Board.WIDTH + 4] = PieceType.S
+        val board = Board.fromCells(cells)
+
+        val cleared = board.clearRows(listOf(0))
+        assertEquals(PieceType.T, cleared[0, 38])
+        assertEquals(PieceType.S, cleared[4, 34])
+        assertNull(cleared[0, 39])
+        assertNull(cleared[4, 35])
     }
 
     @Test
