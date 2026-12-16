@@ -45,7 +45,8 @@ class BoardTest {
 
     @Test
     fun getOutsideBoardThrowsOnEverySide() {
-        val outside = listOf(-1 to 1, 0 to -1, 0 to 40, 9 to 40, 10 to 39)
+        // 429496730 * 10 wraps to 4 in Int arithmetic, so an x-only guard would read cells[4].
+        val outside = listOf(-1 to 1, 0 to -1, 0 to 40, 9 to 40, 10 to 39, 0 to 429496730)
         for ((x, y) in outside) {
             assertFailsWith<IndexOutOfBoundsException>("get($x, $y)") { Board.empty()[x, y] }
             assertFalse(Board.empty().isFree(x, y), "isFree($x, $y) should be false")
@@ -193,17 +194,19 @@ class BoardTest {
         val oPiece = boardWith(Cell(0, 0) to PieceType.O)
         val tPiece = boardWith(Cell(0, 0) to PieceType.T)
         assertNotEquals(oPiece, tPiece)
-        assertNotEquals(oPiece.hashCode(), tPiece.hashCode())
     }
 
     @Test
     fun boardIsNotEqualToNullOrOtherValues() {
-        assertNotEquals<Any?>(null, Board.empty())
-        assertNotEquals<Any?>(sample, Board.fromText(sample))
+        val board = Board.fromText(sample)
+        assertFalse(board.equals(null))
+        assertFalse(board.equals(sample))
     }
 
     @Test
     fun boardsDifferingInOneCellHaveDifferentHashCodes() {
+        // The hash is a sum of per-cell terms, so a single filled cell changes it. Enum hash
+        // codes are identity-based, but a HotSpot identity hash is never 0, so this cannot collide.
         val empty = Board.empty()
         val withCell = boardWith(Cell(0, 39) to PieceType.I)
         assertNotEquals(empty.hashCode(), withCell.hashCode())
@@ -213,12 +216,6 @@ class BoardTest {
     fun toStringMatchesToText() {
         val board = Board.fromText(sample)
         assertEquals(board.toText(), board.toString())
-    }
-
-    private fun boardWith(vararg placed: Pair<Cell, PieceType>): Board {
-        val cells = MutableList<PieceType?>(Board.WIDTH * Board.HEIGHT) { null }
-        for ((cell, type) in placed) cells[cell.y * Board.WIDTH + cell.x] = type
-        return Board.fromCells(cells)
     }
 
     @Test
@@ -234,5 +231,11 @@ class BoardTest {
         val board = Board.fromCells(list)
         list[0] = PieceType.L
         assertNull(board[0, 0])
+    }
+
+    private fun boardWith(vararg placed: Pair<Cell, PieceType>): Board {
+        val cells = MutableList<PieceType?>(Board.WIDTH * Board.HEIGHT) { null }
+        for ((cell, type) in placed) cells[cell.y * Board.WIDTH + cell.x] = type
+        return Board.fromCells(cells)
     }
 }

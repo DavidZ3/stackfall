@@ -37,8 +37,8 @@ class DropTest {
     }
 
     @Test
-    fun sSpawnLandsWithItsLowCellOnStack() {
-        // Filled cell at (3, 5). The S's low cell (local (0, 1)) sits at column 3, so the
+    fun sSpawnLandsWithItsLowCellOnObstacle() {
+        // One filled cell at (3, 5). The S's low cell (local (0, 1)) sits at column 3, so the
         // piece stops with that cell at y = 6, meaning y = 5 for the piece.
         val board = Board.fromText(
             "...#......\n..........\n..........\n..........\n..........\n..........",
