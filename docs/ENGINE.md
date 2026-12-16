@@ -16,7 +16,9 @@ If an issue and this document disagree, stop and ask: do not guess.
 - Public API classes get a short KDoc comment. Keep one top-level public type per file,
   file named after the type, unless a section says otherwise.
 - Tests use `kotlin.test` (`import kotlin.test.Test`, `assertEquals`, `assertNull`, ...)
-  running on JUnit 5. Run them with `./gradlew :engine:test`.
+  running on JUnit 5. Run them with `./gradlew :engine:test`. (The catalog's
+  `junit-platform-launcher` entry has no version on purpose: the JUnit BOM that `kotlin-test`
+  brings in supplies it.)
 
 ## 2. Coordinates and dimensions
 

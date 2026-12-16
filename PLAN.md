@@ -26,13 +26,13 @@ app stores. So:
 | Audio | `SoundPool` | Low-latency short effects |
 | Build | Gradle Kotlin DSL + version catalog | Current Android standard |
 | Tests | JUnit 5 / kotlin.test for the engine, Compose UI test for a smoke test | Engine logic is where the bugs live |
-| SDK | minSdk 26, compile/target the newest installed platform (install android-36) | Covers ~all active devices; meets Play target rules |
+| SDK | minSdk 26, compile SDK 37.2 (required by the Compose libraries), target SDK 36 | Covers ~all active devices; meets Play target rules |
 
 Local environment notes: Android Studio 2026.1 and the SDK are installed. The `java`
-on PATH is Java 8, which is too old for Gradle builds; command-line builds should use
-Android Studio's bundled JDK 21 (`C:\Program Files\Android\Android Studio\jbr`) via
-`JAVA_HOME`. No emulator (AVD) exists yet; create one from the android-36 system
-image, or use a phone over USB/wireless `adb`.
+on PATH is Java 8, which is too old for Gradle builds; command-line builds use Android
+Studio's bundled JDK 21 (`C:\Program Files\Android\Android Studio\jbr`) via `JAVA_HOME`.
+The build downloads SDK platform 37.2 itself. The emulator `Pixel_8_API_36` is created by
+hand in issue #2; a phone over USB/wireless `adb` also works.
 
 ## Architecture
 

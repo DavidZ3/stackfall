@@ -4,7 +4,10 @@ You are implementing one GitHub issue in this repo. Follow these steps exactly.
 
 ## 1. Before you write code
 
-1. Read the whole issue: `gh issue view <number> --repo DavidZ3/stackfall`.
+1. Read the whole issue:
+   `gh issue view <number> --repo DavidZ3/stackfall --json title,body,labels,milestone,state --jq '.title, .body'`.
+   (Plain `gh issue view <number>` without `--json` fails on this machine with a "Projects
+   (classic) is being deprecated" GraphQL error. Always pass `--json`.)
 2. Read every doc section the issue links to (`docs/ENGINE.md`, `docs/APP.md`).
    Those docs are the spec. Do not invent behavior that is not written down.
 3. Check the issue's **Depends on** list. Every listed issue must be closed:
@@ -29,8 +32,16 @@ You are implementing one GitHub issue in this repo. Follow these steps exactly.
 
 ## 3. Doing the work
 
-1. Start from an up-to-date main: `git checkout main && git pull`.
-2. Create a branch: `git checkout -b issue-<number>-<short-slug>`.
+1. Work in your own git worktree so agents running at the same time never share a checkout.
+   From `C:\dev\stackfall`:
+   ```bash
+   git fetch origin
+   git worktree add ../stackfall-issue-<number> -b issue-<number>-<short-slug> origin/main
+   cd ../stackfall-issue-<number>
+   ```
+   Create `local.properties` in the worktree (section 2). Do all work there. When your PR is
+   open, leave the worktree in place (the owner removes it after merging).
+2. Never change which branch `C:\dev\stackfall` itself has checked out.
 3. Touch only the files the issue lists under **Files**. If you truly need another file,
    say why in the pull request.
 4. Write the tests the issue lists. Where an issue gives exact expected values, use exactly
@@ -46,8 +57,9 @@ You are implementing one GitHub issue in this repo. Follow these steps exactly.
 
 ## 4. Emulator
 
-Issues that change the app ask you to look at it running. `adb` and `emulator` are not on PATH;
-use these full paths (Git Bash):
+Run the app only when the issue's **Verify** section asks for it. The AVD `Pixel_8_API_36`
+exists once issue #2 is closed (it is a dependency of every issue that needs it).
+`adb` and `emulator` are not on PATH; use these full paths (Git Bash):
 
 ```bash
 SDK="$LOCALAPPDATA/Android/Sdk"
@@ -77,6 +89,10 @@ Run the issue's **Verify** commands and make sure they pass. At minimum:
 - Anything touching `:app` or the build: `./gradlew test lint assembleDebug`
 
 Then go through the issue's **Done when** checklist and confirm every item.
+
+Known lint warnings you can ignore (report the count, do not fix): `OldTargetApi` (target SDK 36
+is deliberate) and, until #41 adds an icon, `MissingApplicationIcon`. Any lint **error**, or a
+new warning your change introduced, must be fixed or explained in the PR.
 
 ## 6. Commit and pull request
 
