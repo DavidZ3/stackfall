@@ -52,7 +52,7 @@ class GameViewModel(private val configFactory: () -> GameConfig = { GameConfig(s
     fun start()                                 // calls game.start() if READY
     fun pause()
     fun resume()
-    fun restart()                               // new Game(configFactory()), then start()
+    fun restart()                               // clear pending inputs, new Game(configFactory()), then start()
     suspend fun runFrameLoop()                  // never returns normally; cancelled when the screen leaves
     internal fun advanceFrame(frameTimeNanos: Long)   // one frame of work; unit tests call this directly
 }
@@ -299,4 +299,9 @@ JSON uses `kotlinx.serialization` (`Json { ignoreUnknownKeys = true }`).
   assertions (`import kotlin.test.Test`), backed by JUnit 4.
 - Instrumented tests (`./gradlew :app:connectedDebugAndroidTest`) need a running emulator or
   device; see README. Use `createAndroidComposeRule<MainActivity>()`.
+- The game screen's frame loop requests a frame forever, so Compose never becomes idle while it
+  runs. Every instrumented test that shows `GameScreen` must set
+  `composeRule.mainClock.autoAdvance = false` first, then drive time explicitly with
+  `composeRule.mainClock.advanceTimeByFrame()` / `advanceTimeBy(ms)` before asserting. Never
+  work around it by removing the frame loop or using `waitForIdle` with auto-advance on.
 - Anything that needs eyes on a real screen (feel, layout on a phone) is a `human` issue.
