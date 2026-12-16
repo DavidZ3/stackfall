@@ -225,8 +225,12 @@ Screen coordinates: x grows right, **y grows down** (Android convention).
 
 Construction: `require(widthPx >= 1f && cellWidthPx >= 1f && density > 0f)`. (At least 1 px per
 cell, because a smaller step can be lost to float rounding when added to a screen coordinate, and
-the horizontal step loop would never end.) The composable creates (or recreates) the controller
-only once the measured width is at least 10 px, so `cellWidthPx = widthPx / 10` is at least 1 px.
+the horizontal step loop would never end.)
+
+What the sizes are: `widthPx` is the width of the whole gesture area (the middle Row: hold column,
+well, next column), used only for the tap's left-third rule. `cellWidthPx` is the width of one
+cell of the **well** (measured well width / 10), so dragging by one drawn cell moves the piece one
+column.
 
 - `onDown`: remember start point and time, `anchorX = x`, `axis = UNDECIDED`,
   `softDropping = false`, clear velocity samples, add a sample. Returns empty.
@@ -253,10 +257,15 @@ only once the measured width is at least 10 px, so `cellWidthPx = widthPx / 10` 
 - Velocity uses only samples inside the window: a sample is dropped when its time is
   `< timeMs - VELOCITY_WINDOW_MS` (a sample exactly 100 ms old is kept).
 
-`GestureModifier.kt` provides `fun Modifier.gameGestures(onInput: (Input) -> Unit): Modifier`
-that feeds pointer events into a `GestureController` (created with the composable's size and
-`LocalDensity`) using `pointerInput` + `awaitPointerEventScope`, using
-`PointerInputChange.uptimeMillis` as the time and only tracking the first pointer.
+`GestureModifier.kt` provides
+`fun Modifier.gameGestures(cellWidthPx: Float, onInput: (Input) -> Unit): Modifier`, implemented with
+`pointerInput(cellWidthPx) { awaitEachGesture { ... } }` (restarts when the cell size changes). For
+each gesture it creates a fresh `GestureController(widthPx = size.width, cellWidthPx, density)`, but
+only if `size.width >= 10` and `cellWidthPx >= 1f`; otherwise it ignores that gesture (consumes
+nothing). It uses `PointerInputChange.uptimeMillis` as the time and tracks only the first pointer.
+`GameScreen` measures the well with `Modifier.onSizeChanged { cellPx = it.width / 10f }` on the
+Playfield call site (state `var cellPx by remember { mutableFloatStateOf(0f) }`) and applies
+`Modifier.gameGestures(cellPx, viewModel::onInput)` to the middle Row.
 
 ## 9. Feedback (haptics and sound)
 
