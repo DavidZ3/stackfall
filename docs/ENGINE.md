@@ -576,7 +576,37 @@ gameOver(reason): status = GAME_OVER; active = null; emit GameOver(reason)
   `tick(0, listOf(MoveLeftPressed, MoveLeftReleased))`: piece at x = 2, lock timer reset. It
   then locks exactly 500 ms later (still active after `tick(499)`, locked after one more `tick(1)`).
 
-## 15. Not in v1
+## 15. Save and restore
 
-T-spin detection, other game modes, replays and save/restore are separate issues and are
-not part of the core engine described above.
+File: `SavedGame.kt`, plus `internal` restore helpers in the classes named below (section 7 for
+the randomizer and queue).
+
+`SavedGame` is a plain data class holding everything needed to rebuild an identical game:
+
+| Field | Source in `Game` |
+|---|---|
+| `config` | the `GameConfig` the game was built with |
+| `boardText` | `board.toText(rows = Board.HEIGHT)` (all 40 rows, top row first) |
+| `active` | the active piece (type, rotation, x, y), or null |
+| `hold`, `holdAvailable` | `HoldSlot.held`, `HoldSlot.available` |
+| `preview` | `PieceQueue.preview` |
+| `bagRemaining`, `rngState` | `BagRandomizer.remaining`, `BagRandomizer.rngState` |
+| `score`, `lines`, `level`, `combo`, `backToBack` | `Scoring` (`backToBack = backToBackActive`) |
+| `elapsedMs` | elapsed playing time |
+| `gravityAccumulator` | gravity progress toward the next row |
+| `lowestY` | lowest row the active piece has reached (section 10) |
+| `lockTimerMs`, `lockResets` | `LockDelay.timerMs`, `LockDelay.resets` |
+
+- `Game.save()`: throws `IllegalStateException` unless the status is PLAYING or PAUSED.
+- `Game.restore(saved)` (companion): builds a game from `saved.config` and the board, then
+  restores the randomizer, queue, hold slot, scoring, lock delay, active piece, gravity
+  accumulator, `lowestY` and `elapsedMs` from `saved`. Its status is PAUSED.
+- Not saved: held keys. A restored game has no direction held for auto-shift and soft drop
+  released (the app releases its inputs before saving, and a resumed player presses again).
+- Contract: for any game in PLAYING or PAUSED with nothing held, `restore(save())` has an equal
+  `snapshot()`, and after `resume()` both games return identical `tick` results for any inputs.
+
+## 16. Not in v1
+
+T-spin detection, other game modes and replays are separate issues and are not part of the
+core engine described above.
