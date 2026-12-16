@@ -22,8 +22,8 @@ import dev.stackfall.ui.theme.Palette
 fun Playfield(
     snapshot: () -> GameSnapshot,
     palette: Palette,
-    showGhost: Boolean = true,
     modifier: Modifier = Modifier,
+    showGhost: Boolean = true,
 ) {
     Canvas(modifier.testTag("playfield")) {
         val cell = size.width / Board.WIDTH
