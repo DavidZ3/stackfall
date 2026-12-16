@@ -106,5 +106,10 @@ new warning your change introduced, must be fixed or explained in the PR.
   `gh pr create --repo DavidZ3/stackfall --base main --title "<issue title> (#<number>)" --body "<body>"`.
   The body starts with `Closes #<number>`, then a short summary, the verification you ran with
   results, and anything you skipped or were unsure about.
+  Always push with the explicit `origin <branch>` form: a worktree created from `origin/main`
+  tracks main, so a bare `git push` would aim at the wrong branch.
+- If the issue asks you to watch CI, the run takes 20 to 60 seconds to appear after the PR is
+  opened. Wait, then use `gh run list --repo DavidZ3/stackfall --branch <branch>` and
+  `gh run watch <id> --repo DavidZ3/stackfall`. Never merge, even when CI is green.
 - Do not merge the PR yourself. Do not push to main directly. Do not push tags.
 - If a step failed or you skipped something, say so plainly in the PR body.
