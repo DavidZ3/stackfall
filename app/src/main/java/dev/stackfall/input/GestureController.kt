@@ -14,12 +14,17 @@ import kotlin.math.hypot
  * @param widthPx width of the play area in pixels, used to pick the rotation side of a tap.
  * @param cellWidthPx width of one board cell in pixels, the drag distance per horizontal step.
  * @param density screen density, used to convert the dp constants to pixels.
+ * @throws IllegalArgumentException if any of the three sizes is not greater than zero.
  */
 class GestureController(
     private val widthPx: Float,
     private val cellWidthPx: Float,
     private val density: Float,
 ) {
+    init {
+        require(widthPx > 0f && cellWidthPx > 0f && density > 0f)
+    }
+
     private var startX = 0f
     private var startY = 0f
     private var startTime = 0L
@@ -54,7 +59,10 @@ class GestureController(
         return out
     }
 
-    /** Ends the gesture at ([x], [y]) and returns the inputs it produces. */
+    /**
+     * Ends the gesture at ([x], [y]) and returns the inputs it produces. The gesture is over
+     * afterwards. [x] is accepted for symmetry with [onDown] and [onMove]; only [y] is used.
+     */
     fun onUp(x: Float, y: Float, timeMs: Long): List<Input> {
         addSample(timeMs, y)
         val out = mutableListOf<Input>()
@@ -63,6 +71,7 @@ class GestureController(
             out += if (startX < widthPx / 3f) Input.RotateCcw else Input.RotateCw
         }
         if (axis == Axis.VERTICAL) flickInput(y)?.let { out += it }
+        reset()
         return out
     }
 
