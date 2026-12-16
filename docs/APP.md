@@ -86,7 +86,8 @@ internal fun advanceFrame(frameTimeNanos: Long) {
 even before the next frame.
 
 `withFrameNanos` needs a frame clock, so the loop is launched from the composable:
-`LaunchedEffect(viewModel) { viewModel.runFrameLoop() }` inside `GameScreen`. When the
+`LaunchedEffect(viewModel) { viewModel.start(); viewModel.runFrameLoop() }` inside `GameScreen`
+(`start()` is a no-op unless the game is READY, so a re-run of the effect does not restart it). When the
 screen leaves composition the loop is cancelled and simulated time stops.
 
 ## 4. Rendering rules
@@ -149,13 +150,16 @@ data class Palette(
 Column(fillMaxSize, background = palette.background, padding 12.dp)
  ├─ Hud                         score / level / lines in one row
  ├─ Row(weight 1f, fillMaxWidth, spacedBy 8.dp)
- │   ├─ Column(weight 1f)        "HOLD" label (textMuted, 12.sp) + PiecePreview(hold, dimmed = !holdAvailable), fillMaxWidth, square
- │   ├─ Playfield                fillMaxHeight().aspectRatio(0.5f, matchHeightConstraintsFirst = true), testTag "playfield"
- │   └─ Column(weight 1f)        "NEXT" label + 5 PiecePreview squares: the first fillMaxWidth(1f), the rest fillMaxWidth(0.7f), centered
+ │   ├─ Column(width 56.dp)      "HOLD" label (textMuted, 12.sp) + PiecePreview(hold, dimmed = !holdAvailable), fillMaxWidth, square
+ │   ├─ Playfield                weight(1f).aspectRatio(0.5f, matchHeightConstraintsFirst = true), testTag "playfield"
+ │   └─ Column(width 56.dp)      "NEXT" label + 5 PiecePreview squares: the first fillMaxWidth(1f), the rest fillMaxWidth(0.7f), centered
  └─ ControlButtons              height 72.dp (hidden when the control scheme is GESTURES, from M4)
 ```
 
 The outer Column also applies `Modifier.safeDrawingPadding()` so nothing sits under the system bars.
+The Row centers its children horizontally. The side columns have a fixed 56.dp width so the labels
+never wrap; the Playfield takes the remaining width or the full height, whichever gives the smaller
+1:2 rectangle (`aspectRatio` falls back to the width constraint when the height-first size does not fit).
 
 `Hud`: three labeled values ("SCORE", "LEVEL", "LINES"), label in `textMuted` 12.sp, value in
 `text` 20.sp, monospaced digits (`fontFeatureSettings = "tnum"`).
