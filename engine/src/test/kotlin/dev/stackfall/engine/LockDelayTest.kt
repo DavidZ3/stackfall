@@ -93,6 +93,49 @@ class LockDelayTest {
     }
 
     @Test
+    fun notGroundedStepKeepsResetCount() {
+        val lockDelay = LockDelay()
+        repeat(3) {
+            lockDelay.step(true, 10)
+            lockDelay.onSuccessfulMoveOrRotate(true)
+        }
+        assertFalse(lockDelay.step(false))
+        assertEquals(0, lockDelay.timerMs)
+        assertEquals(3, lockDelay.resets)
+    }
+
+    @Test
+    fun restoreSetsTimerAndResetsAndKeepsThemInEffect() {
+        val lockDelay = LockDelay()
+        lockDelay.restore(250, 7)
+
+        assertEquals(250, lockDelay.timerMs)
+        assertEquals(7, lockDelay.resets)
+        assertTrue(lockDelay.step(true, 250))
+
+        lockDelay.restore(0, 14)
+        lockDelay.onSuccessfulMoveOrRotate(true)
+        assertEquals(15, lockDelay.resets)
+        lockDelay.onSuccessfulMoveOrRotate(true)
+        assertEquals(15, lockDelay.resets)
+    }
+
+    @Test
+    fun customDelayAndResetCapFromConstructorAreUsed() {
+        val lockDelay = LockDelay(delayMs = 100, maxResets = 2)
+        assertFalse(lockDelay.step(true, 99))
+        assertTrue(lockDelay.step(true, 1))
+
+        lockDelay.onNewPiece()
+        repeat(3) {
+            lockDelay.step(true, 10)
+            lockDelay.onSuccessfulMoveOrRotate(true)
+        }
+        assertEquals(2, lockDelay.resets)
+        assertEquals(10, lockDelay.timerMs)
+    }
+
+    @Test
     fun newPieceClearsTimerAndResets() {
         val lockDelay = LockDelay()
         repeat(3) {

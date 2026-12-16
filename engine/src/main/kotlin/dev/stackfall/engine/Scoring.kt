@@ -82,13 +82,10 @@ class Scoring(val startLevel: Int = 1) {
         return LockScore(points, linesCleared, combo, backToBack, level > levelBefore)
     }
 
-    private companion object {
-        val BASE_POINTS = intArrayOf(0, 100, 300, 500, 800)
-        const val COMBO_POINTS = 50
-        const val LINES_PER_LEVEL = 10
-    }
-
-    /** Restores the saved counters and combo state. Used by [Game.restore]. */
+    /**
+     * Restores the saved counters and combo state. Used by [Game.restore].
+     * The caller is trusted: values are not validated.
+     */
     internal fun restore(
         score: Long,
         lines: Int,
@@ -101,5 +98,11 @@ class Scoring(val startLevel: Int = 1) {
         this.level = level
         this.combo = combo
         this.backToBackActive = backToBackActive
+    }
+
+    private companion object {
+        val BASE_POINTS = intArrayOf(0, 100, 300, 500, 800)
+        const val COMBO_POINTS = 50
+        const val LINES_PER_LEVEL = 10
     }
 }

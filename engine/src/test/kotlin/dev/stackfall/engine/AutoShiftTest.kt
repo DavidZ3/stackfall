@@ -23,6 +23,47 @@ class AutoShiftTest {
     }
 
     @Test
+    fun defaultDasAndArrAreOneSeventyAndFifty() {
+        val shift = AutoShift()
+
+        assertEquals(Shift(Direction.LEFT, toWall = false), shift.press(Direction.LEFT))
+        assertEquals(listOf(170, 220, 270, 320, 370), shift.run(400))
+    }
+
+    @Test
+    fun nonDefaultDasAndArrAreUsed() {
+        val shift = AutoShift(dasMs = 100, arrMs = 30)
+
+        shift.press(Direction.RIGHT)
+        assertEquals(listOf(100, 130, 160), shift.run(170))
+    }
+
+    @Test
+    fun repressingActiveDirectionRestartsTheDasTimer() {
+        val shift = AutoShift(dasMs = 170, arrMs = 50)
+
+        shift.press(Direction.LEFT)
+        shift.run(100)
+
+        assertEquals(Shift(Direction.LEFT, toWall = false), shift.press(Direction.LEFT))
+        assertEquals(listOf(170), shift.run(170))
+    }
+
+    @Test
+    fun fallbackToOlderDirectionRestartsTimerFromZero() {
+        val shift = AutoShift(dasMs = 170, arrMs = 50)
+
+        shift.press(Direction.LEFT)
+        shift.run(100)
+        shift.press(Direction.RIGHT)
+        shift.run(50)
+        shift.release(Direction.RIGHT)
+
+        assertEquals(Direction.LEFT, shift.active)
+        assertEquals(listOf(170), shift.run(170))
+    }
+
+    @Test
     fun noMovesAfterRelease() {
         val shift = AutoShift(dasMs = 170, arrMs = 50)
 
