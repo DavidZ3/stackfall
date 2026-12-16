@@ -313,7 +313,8 @@ JSON uses `kotlinx.serialization` (`Json { ignoreUnknownKeys = true }`).
 - JVM unit tests (`./gradlew :app:testDebugUnitTest`) use `kotlin.test` annotations and
   assertions (`import kotlin.test.Test`), backed by JUnit 4.
 - Instrumented tests (`./gradlew :app:connectedDebugAndroidTest`) need a running emulator or
-  device; see README. Use `createAndroidComposeRule<MainActivity>()`.
+  device; see README. Tests of the whole screen use `createAndroidComposeRule<MainActivity>()`;
+  tests of one composable in isolation (a button row, the HUD) use `createComposeRule()`.
 - The game screen's frame loop requests a frame forever, so Compose never becomes idle while it
   runs. Every instrumented test that shows `GameScreen` must set
   `composeRule.mainClock.autoAdvance = false` first, then drive time explicitly with

@@ -67,29 +67,42 @@ Run the app only when the issue's **Verify** section asks for it. The AVD `Pixel
 exists once issue #2 is closed (it is a dependency of every issue that needs it).
 `adb` and `emulator` are not on PATH; use these full paths (Git Bash):
 
+One emulator is shared by all agents and taken in turns with a lock directory. `mkdir` is atomic,
+so only one agent can hold the lock (Git Bash):
+
 ```bash
 SDK="$LOCALAPPDATA/Android/Sdk"
 ADB="$SDK/platform-tools/adb"
-"$ADB" devices      # if an emulator-5554 is already listed, another agent is using it: wait, do not start a second one
-"$SDK/emulator/emulator" -avd Pixel_8_API_36 -no-snapshot-save -no-boot-anim -no-window -gpu swiftshader_indirect &   # background; headless
-"$ADB" wait-for-device
-until [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
-./gradlew installDebug
+LOCK=/c/dev/.emulator-lock
+until mkdir "$LOCK" 2>/dev/null; do sleep 30; done          # wait for your turn (may take a while)
+echo "issue-<number> $(date)" > "$LOCK/owner"
+if ! "$ADB" devices | grep -q emulator; then                  # boot it only if it is not already running
+  "$SDK/emulator/emulator" -avd Pixel_8_API_36 -no-snapshot-save -no-boot-anim -no-window -gpu swiftshader_indirect &
+  "$ADB" wait-for-device
+  until [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
+fi
+./gradlew installDebug                                         # replaces whatever APK the last agent installed
 "$ADB" shell am start -n dev.stackfall/.MainActivity
 mkdir -p build/screenshots
 "$ADB" exec-out screencap -p > build/screenshots/<name>.png    # then open the PNG and look at it
-"$ADB" emu kill                                                  # when done
+rm -rf "$LOCK"                                                 # release the lock as soon as you are done
 ```
 
+- Hold the lock for every emulator step (install, instrumented tests, screenshots) and release it
+  right after, even when a step failed. Batch your emulator work to keep your turn short.
+- Never start a second emulator, and do not `emu kill` the shared one: leave it running for the next
+  agent. (The owner shuts it down.) If it is wedged (adb shows `offline` for over a minute while you
+  hold the lock), you may `"$ADB" emu kill` and boot it again.
+- Never wait more than 90 minutes for the lock: then stop, say so in the PR, and report it.
 - When an issue says `adb ...`, it means `"$ADB" ...` as above.
 - Screenshots go in `build/screenshots/` (gitignored). Never commit them. Describe what you saw
   in the PR body.
-- Instrumented tests: `./gradlew :app:connectedDebugAndroidTest` with the emulator running.
+- Instrumented tests: `./gradlew :app:connectedDebugAndroidTest` (while holding the lock).
 - If the emulator will not start (for example the AVD is missing), say so in the PR and stop
   short of claiming the UI was checked.
 - A cold boot takes about 2 to 3 minutes (rendering is in software). After `am start`, wait about
   10 seconds before the screenshot, or you will capture the system splash screen.
-- Only one emulator can run at a time. Shut it down (`emu kill`) as soon as you have your screenshots.
+- Use Git Bash for these commands: in PowerShell, `>` re-encodes the PNG and corrupts it.
 
 ## 5. Before you open a pull request
 
