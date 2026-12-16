@@ -103,6 +103,10 @@ Default is gesture-based with an option for on-screen buttons:
 
 Each milestone ends with something you can run, and a commit.
 
+Tasks are tracked as GitHub issues grouped into
+[milestones](https://github.com/DavidZ3/stackfall/milestones). The issues are the
+source of truth for what is left; this table is the summary.
+
 | # | Milestone | Done when |
 |---|---|---|
 | M0 | Scaffold | Gradle project with `:engine` and `:app`, blank Compose screen runs on emulator/phone, one engine test passes, GitHub Actions runs `test` + `assembleDebug` |
@@ -129,7 +133,8 @@ modes, replays from input logs, controller support, statistics screen.
 
 ## Open questions
 
-- Final name (Stackfall is a placeholder).
-- Gestures or buttons as the default control scheme?
-- Personal sideload only, or aim for a Play Store release (needs a developer account,
-  privacy policy, and store assets)?
+Tracked as `decision` issues:
+
+- Final name, Stackfall is a placeholder ([#38](https://github.com/DavidZ3/stackfall/issues/38)).
+- Gestures or buttons as the default control scheme ([#27](https://github.com/DavidZ3/stackfall/issues/27)).
+- Personal sideload only, or a Play Store release ([#47](https://github.com/DavidZ3/stackfall/issues/47)).
