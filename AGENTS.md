@@ -65,7 +65,7 @@ You are implementing one GitHub issue in this repo. Follow these steps exactly.
 
 Run the app only when the issue's **Verify** section asks for it. The AVD `Pixel_8_API_36`
 exists once issue #2 is closed (it is a dependency of every issue that needs it).
-`adb` and `emulator` are not on PATH; use these full paths (Git Bash):
+`adb` and `emulator` are not on PATH; use the full paths below.
 
 One emulator is shared by all agents and taken in turns with a lock directory. `mkdir` is atomic,
 so only one agent can hold the lock (Git Bash):
