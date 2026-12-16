@@ -99,6 +99,28 @@ Default is gesture-based with an option for on-screen buttons:
 - Haptic tick on lock and line clear (toggleable).
 - Later: hardware keyboard and game controller support (cheap with Compose key events).
 
+## How the work is organized
+
+- **Specs:** [docs/ENGINE.md](docs/ENGINE.md) (game rules, exact APIs, reference values) and
+  [docs/APP.md](docs/APP.md) (Android app architecture, rendering, palette, gestures,
+  persistence). They are the source of truth; issues point into them by section number.
+- **Issues:** every task is a GitHub issue written so a junior or automated implementor can do
+  it without design decisions: exact files, signatures, behavior, tests with expected values,
+  verify commands, and a "Done when" checklist. Each lists the issues it depends on.
+- **Labels:** `agent-ready` (hand to an implementor agent once its dependencies are closed) and
+  `human` (needs you: decisions, device playtests, accounts, secrets). Area labels (`engine`,
+  `ui`, `input`, `audio`, `data`, `infra`, `release`, `stretch`) are informational.
+- **Implementor workflow:** [AGENTS.md](AGENTS.md): branch per issue, tests, verify, PR with
+  `Closes #n`, never merge their own PR.
+- **Verified toolchain (2026-12-17):** Gradle 9.6.0, AGP 9.5.3, Kotlin 2.4.21, Compose BOM
+  2026.12.00, compile SDK 37.2, target SDK 36, min SDK 26. A throwaway project built from issue
+  #1's exact text passed `test lint assembleDebug` on this machine.
+
+Engine work can fan out once the scaffold lands. Roughly, after #1: wave 1 = #7, #12, #13,
+#17, #18; wave 2 = #6, #10, #16; wave 3 = #8, #14; wave 4 = #9, #11, #15; then #19, then #54.
+App work is mostly sequential because most issues touch `GameScreen.kt`; M2 has a parallel
+stretch (#21, #24, #25 after #20) and #28 can start as soon as the engine is done.
+
 ## Milestones
 
 Each milestone ends with something you can run, and a commit.

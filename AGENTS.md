@@ -1,0 +1,89 @@
+# Instructions for implementor agents
+
+You are implementing one GitHub issue in this repo. Follow these steps exactly.
+
+## 1. Before you write code
+
+1. Read the whole issue: `gh issue view <number> --repo DavidZ3/stackfall`.
+2. Read every doc section the issue links to (`docs/ENGINE.md`, `docs/APP.md`).
+   Those docs are the spec. Do not invent behavior that is not written down.
+3. Check the issue's **Depends on** list. Every listed issue must be closed:
+   `gh issue view <n> --repo DavidZ3/stackfall --json state`. If one is still open, stop and
+   report that you are blocked. Do not implement the dependency yourself.
+4. Issues labeled `human` are not for you. Stop if you were given one.
+5. If anything in the issue is ambiguous or contradicts the docs, stop and comment on the
+   issue with your question (`gh issue comment`). Do not guess.
+
+## 2. Environment (Windows machine)
+
+- Gradle must run on Android Studio's bundled JDK 21. The `java` on PATH is Java 8 and
+  will not work.
+  - Git Bash: `export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"`
+  - PowerShell: `$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"`
+- Android SDK: `C:\Users\david\AppData\Local\Android\Sdk` (referenced by `local.properties`,
+  which is gitignored; create it if missing with
+  `sdk.dir=C\:\\Users\\david\\AppData\\Local\\Android\\Sdk`).
+- Run Gradle through the wrapper from the repo root: `./gradlew <task>` (Git Bash) or
+  `.\gradlew.bat <task>` (PowerShell).
+- Useful tasks: `:engine:test`, `:app:testDebugUnitTest`, `test`, `lint`, `assembleDebug`.
+
+## 3. Doing the work
+
+1. Start from an up-to-date main: `git checkout main && git pull`.
+2. Create a branch: `git checkout -b issue-<number>-<short-slug>`.
+3. Touch only the files the issue lists under **Files**. If you truly need another file,
+   say why in the pull request.
+4. Write the tests the issue lists. Where an issue gives exact expected values, use exactly
+   those values. Prefer writing the test first, watching it fail, then implementing.
+5. Do not edit `docs/ENGINE.md`, `docs/APP.md`, `PLAN.md` or this file unless the issue
+   says so. If the spec is wrong, stop and comment on the issue.
+6. Do not add dependencies that are not in `gradle/libs.versions.toml` unless the issue says so.
+7. Style: Kotlin official code style, 4-space indent, no wildcard imports, KDoc on public
+   types. Keep functions small. No commented-out code, no TODOs without an issue number.
+8. **Never use the em dash character** (Unicode U+2014) anywhere: code, comments, docs,
+   commit messages, PR text. Use a comma, colon, parentheses, or a plain hyphen. A hook on
+   this machine rejects file writes that contain it.
+
+## 4. Emulator
+
+Issues that change the app ask you to look at it running. `adb` and `emulator` are not on PATH;
+use these full paths (Git Bash):
+
+```bash
+SDK="$LOCALAPPDATA/Android/Sdk"
+ADB="$SDK/platform-tools/adb"
+"$SDK/emulator/emulator" -avd Pixel_8_API_36 -no-snapshot-save -no-boot-anim &   # run in the background
+"$ADB" wait-for-device
+until [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
+./gradlew installDebug
+"$ADB" shell am start -n dev.stackfall/.MainActivity
+mkdir -p build/screenshots
+"$ADB" exec-out screencap -p > build/screenshots/<name>.png    # then open the PNG and look at it
+"$ADB" emu kill                                                  # when done
+```
+
+- When an issue says `adb ...`, it means `"$ADB" ...` as above.
+- Screenshots go in `build/screenshots/` (gitignored). Never commit them. Describe what you saw
+  in the PR body.
+- Instrumented tests: `./gradlew :app:connectedDebugAndroidTest` with the emulator running.
+- If the emulator will not start (for example the AVD is missing), say so in the PR and stop
+  short of claiming the UI was checked.
+
+## 5. Before you open a pull request
+
+Run the issue's **Verify** commands and make sure they pass. At minimum:
+
+- Engine-only issues: `./gradlew :engine:test`
+- Anything touching `:app` or the build: `./gradlew test lint assembleDebug`
+
+Then go through the issue's **Done when** checklist and confirm every item.
+
+## 6. Commit and pull request
+
+- Small commits with imperative messages that end with the issue number, for example
+  `Add Board text fixtures (#6)`.
+- Push the branch and open a PR against main:
+  `gh pr create --repo DavidZ3/stackfall --fill --body "Closes #<number>"` (edit the body to
+  add a short summary of what changed and how you verified it).
+- Do not merge the PR yourself. Do not push to main directly. Do not push tags.
+- If a step failed or you skipped something, say so plainly in the PR body.
