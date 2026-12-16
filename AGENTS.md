@@ -70,7 +70,8 @@ exists once issue #2 is closed (it is a dependency of every issue that needs it)
 ```bash
 SDK="$LOCALAPPDATA/Android/Sdk"
 ADB="$SDK/platform-tools/adb"
-"$SDK/emulator/emulator" -avd Pixel_8_API_36 -no-snapshot-save -no-boot-anim &   # run in the background
+"$ADB" devices      # if an emulator-5554 is already listed, another agent is using it: wait, do not start a second one
+"$SDK/emulator/emulator" -avd Pixel_8_API_36 -no-snapshot-save -no-boot-anim -no-window -gpu swiftshader_indirect &   # background; headless
 "$ADB" wait-for-device
 until [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
 ./gradlew installDebug
@@ -86,6 +87,9 @@ mkdir -p build/screenshots
 - Instrumented tests: `./gradlew :app:connectedDebugAndroidTest` with the emulator running.
 - If the emulator will not start (for example the AVD is missing), say so in the PR and stop
   short of claiming the UI was checked.
+- A cold boot takes about 2 to 3 minutes (rendering is in software). After `am start`, wait about
+  10 seconds before the screenshot, or you will capture the system splash screen.
+- Only one emulator can run at a time. Shut it down (`emu kill`) as soon as you have your screenshots.
 
 ## 5. Before you open a pull request
 
