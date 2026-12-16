@@ -1,5 +1,7 @@
 # Stackfall
 
+[![CI](https://github.com/DavidZ3/stackfall/actions/workflows/ci.yml/badge.svg)](https://github.com/DavidZ3/stackfall/actions/workflows/ci.yml)
+
 A falling-block puzzle game for Android, written in Kotlin with Jetpack Compose.
 
 Planning: see [PLAN.md](PLAN.md) for the design and architecture.
