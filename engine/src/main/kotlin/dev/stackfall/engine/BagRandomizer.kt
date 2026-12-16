@@ -40,6 +40,9 @@ class BagRandomizer(seed: Long) {
          * same pieces the saved one would have returned.
          */
         fun restore(rngState: Long, remaining: List<PieceType>): BagRandomizer {
+            require(remaining.size <= PieceType.entries.size && remaining.toSet().size == remaining.size) {
+                "remaining must hold at most seven pieces with no duplicates, was $remaining"
+            }
             val randomizer = BagRandomizer(rngState)
             randomizer.bag.addAll(remaining)
             return randomizer

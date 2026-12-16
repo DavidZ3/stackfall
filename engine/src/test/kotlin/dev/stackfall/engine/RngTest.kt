@@ -34,4 +34,24 @@ class RngTest {
             assertTrue(value in 0..6, "out of range: $value")
         }
     }
+
+    @Test
+    fun nextIntWithNegativeBoundThrows() {
+        assertFailsWith<IllegalArgumentException> { Rng(1).nextInt(-1) }
+    }
+
+    @Test
+    fun nextIntWithBoundOneAlwaysReturnsZero() {
+        val rng = Rng(5)
+        repeat(100) { assertEquals(0, rng.nextInt(1)) }
+    }
+
+    @Test
+    fun nextIntWithMaxIntBoundStaysInRange() {
+        val rng = Rng(99)
+        repeat(1_000) {
+            val value = rng.nextInt(Int.MAX_VALUE)
+            assertTrue(value in 0 until Int.MAX_VALUE, "out of range: $value")
+        }
+    }
 }

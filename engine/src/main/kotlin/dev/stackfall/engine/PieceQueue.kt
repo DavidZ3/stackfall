@@ -16,6 +16,7 @@ class PieceQueue private constructor(
     constructor(randomizer: BagRandomizer, previewSize: Int = 5) : this(randomizer, previewSize, null)
 
     init {
+        require(previewSize > 0) { "previewSize must be positive, was $previewSize" }
         if (restoredPreview == null) {
             repeat(previewSize) { queue.addLast(randomizer.next()) }
         } else {
@@ -39,7 +40,9 @@ class PieceQueue private constructor(
          * Rebuilds a queue showing exactly [preview], without pulling anything from [randomizer].
          * The preview size is the size of [preview].
          */
-        fun restore(randomizer: BagRandomizer, preview: List<PieceType>): PieceQueue =
-            PieceQueue(randomizer, preview.size, preview)
+        fun restore(randomizer: BagRandomizer, preview: List<PieceType>): PieceQueue {
+            require(preview.isNotEmpty()) { "restored preview must not be empty" }
+            return PieceQueue(randomizer, preview.size, preview)
+        }
     }
 }
