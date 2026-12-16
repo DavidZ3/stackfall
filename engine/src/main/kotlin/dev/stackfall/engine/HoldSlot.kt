@@ -36,4 +36,10 @@ class HoldSlot {
     fun onPieceLocked() {
         available = true
     }
+
+    /** Restores the slot to a saved [held] piece and [available] flag. Used by [Game.restore]. */
+    internal fun restore(held: PieceType?, available: Boolean) {
+        this.held = held
+        this.available = available
+    }
 }
