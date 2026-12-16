@@ -28,7 +28,11 @@ Useful tasks: `:engine:test`, `:app:testDebugUnitTest`, `test`, `lint`, `assembl
 
 ### Running on the emulator
 
-The instrumented tests and the UI checks need the `Pixel_8_API_36` emulator (created in Android Studio's Device Manager). Git Bash:
+The instrumented tests and the UI checks need an emulator (AVD) named exactly `Pixel_8_API_36`. Create it in Android Studio's Device Manager: device **Pixel 8**, system image **API 36** (the Google Play x86_64 image).
+
+The Git Bash and PowerShell blocks run the same steps in the same order.
+
+Git Bash:
 
 ```bash
 export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
@@ -38,16 +42,21 @@ SDK="$LOCALAPPDATA/Android/Sdk"
 until [ "$("$SDK/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
 ./gradlew :app:connectedDebugAndroidTest
 ./gradlew installDebug
+"$SDK/platform-tools/adb" shell am start -n dev.stackfall/.MainActivity
 "$SDK/platform-tools/adb" emu kill
 ```
 
 PowerShell:
 
 ```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $sdk = "$env:LOCALAPPDATA\Android\Sdk"
-Start-Process "$sdk\emulator\emulator.exe" -ArgumentList "-avd Pixel_8_API_36 -no-snapshot-save"
+Start-Process "$sdk\emulator\emulator.exe" -ArgumentList "-avd Pixel_8_API_36 -no-snapshot-save -no-boot-anim"
 & "$sdk\platform-tools\adb.exe" wait-for-device
+while ((& "$sdk\platform-tools\adb.exe" shell getprop sys.boot_completed).Trim() -ne "1") { Start-Sleep -Seconds 2 }
+.\gradlew.bat :app:connectedDebugAndroidTest
 .\gradlew.bat installDebug
+& "$sdk\platform-tools\adb.exe" shell am start -n dev.stackfall/.MainActivity
 & "$sdk\platform-tools\adb.exe" emu kill
 ```
 

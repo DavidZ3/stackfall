@@ -1,5 +1,6 @@
 package dev.stackfall
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,6 +16,6 @@ class LaunchSmokeTest {
 
     @Test
     fun appShowsTitle() {
-        composeRule.onNodeWithText("Stackfall").assertExists()
+        composeRule.onNodeWithText("Stackfall").assertIsDisplayed()
     }
 }
