@@ -43,6 +43,8 @@ For every test file in the change:
    missing reset, wrong default, mishandled empty input, state not cleared). For each one,
    say which test fails. Where possible, actually apply the bug in your review worktree, run
    the tests, and revert. Any plausible bug that no test catches is a finding.
+   Keep every scratch file (backups, scripts, logs) inside your own review worktree or a folder
+   named after it, never in `/tmp` or a shared path: other reviewers run at the same time.
 3. **Assertions are meaningful.** No assertion that holds for any implementation (for
    example comparing a value with itself, or `assertTrue(list.size >= 0)`). No test whose
    only assertion is "does not throw" unless that is the behavior. A test that passes with
