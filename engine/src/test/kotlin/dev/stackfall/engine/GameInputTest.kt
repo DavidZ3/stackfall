@@ -164,6 +164,33 @@ class GameInputTest {
     }
 
     @Test
+    fun softDropPressResetsTheGravityAccumulator() {
+        // 400 ms of normal gravity leaves 400 in the accumulator. Pressing soft drop resets it
+        // (ENGINE.md 14.3), so the next row takes 1000 / 20 = 50 ms from the press.
+        val game = startedGame()
+        game.tick(400)
+        game.tick(0, listOf(Input.SoftDropPressed))
+        assertEquals(17, game.tick(49).snapshot.active?.y)
+        val row = game.tick(1).snapshot
+        assertEquals(16, row.active?.y)
+        assertEquals(1L, row.score)
+    }
+
+    @Test
+    fun softDropReleaseResetsTheGravityAccumulator() {
+        // 30 ms of soft drop leaves 30 in the accumulator (50 ms per row). Releasing resets it, so
+        // normal gravity needs a full 1000 ms from the release: 999 ms is not enough, 1000 ms is.
+        val game = startedGame()
+        game.tick(0, listOf(Input.SoftDropPressed))
+        game.tick(30)
+        game.tick(0, listOf(Input.SoftDropReleased))
+        assertEquals(17, game.tick(999).snapshot.active?.y)
+        val row = game.tick(1).snapshot
+        assertEquals(16, row.active?.y)
+        assertEquals(0L, row.score)
+    }
+
+    @Test
     fun inputsAreAppliedBeforeTimeAdvances() {
         val game = startedGame()
         // Hard drop first: I falls 19 rows (38 points) and locks, O spawns at (4, 18).
@@ -281,6 +308,9 @@ class GameInputTest {
         val slide = game.tick(1)
         assertEquals(0, slide.snapshot.active?.x)
         assertEquals(listOf<GameEvent>(GameEvent.Moved), slide.events)
+        // Already at the wall: a further 100 ms moves nothing and emits nothing (ENGINE.md 14.3).
+        assertEquals(emptyList<GameEvent>(), game.tick(100).events)
+        assertEquals(0, game.snapshot().active?.x)
     }
 
     @Test
@@ -296,6 +326,26 @@ class GameInputTest {
         assertEquals(0, slide.snapshot.active?.x)
         val saved = game.save()
         assertEquals(2, saved.lockResets)
+        assertEquals(1, saved.lockTimerMs)
+        // The timer must keep counting at the wall: no lock at 498 ms more (timer 499), lock at 500.
+        assertTrue(game.tick(498).events.none { it is GameEvent.PieceLocked })
+        assertTrue(game.tick(1).events.any { it is GameEvent.PieceLocked })
+    }
+
+    @Test
+    fun wallSlideThatEndsGroundedDoesNotResetWhenItStartedUngrounded() {
+        // Only (0, 17) is supported, so the I at y 16 (cells on row 18) is grounded only at x 0.
+        // The press moves it to x 2 (not grounded). The slide at 170 ms reaches x 0 and becomes grounded,
+        // but wasGrounded is read before the slide, so no reset: resets 0, timer 1 (the lock step adds 1).
+        val board = Board.fromText("#.........\n" + List(17) { ".........." }.joinToString("\n"))
+        val game = Game(GameConfig(seed = 42, arrMs = 0), board)
+        game.start()
+        assertEquals(16, game.tick(1000).snapshot.active?.y)
+        game.tick(0, listOf(Input.MoveLeftPressed))
+        assertEquals(2, game.snapshot().active?.x)
+        assertEquals(0, game.tick(170).snapshot.active?.x)
+        val saved = game.save()
+        assertEquals(0, saved.lockResets)
         assertEquals(1, saved.lockTimerMs)
     }
 
@@ -346,6 +396,21 @@ class GameInputTest {
     }
 
     @Test
+    fun pauseAndResumeDoNothingAfterGameOver() {
+        val floor = Board.fromText(List(18) { "...####..." }.joinToString("\n"))
+        val over = startedGame(floor)
+        over.tick(0, listOf(Input.HardDrop))
+        val before = over.snapshot()
+        over.pause()
+        assertEquals(GameStatus.GAME_OVER, over.status)
+        over.resume()
+        val after = over.tick(1000)
+        assertEquals(GameStatus.GAME_OVER, after.snapshot.status)
+        assertEquals(emptyList<GameEvent>(), after.events)
+        assertEquals(before, after.snapshot)
+    }
+
+    @Test
     fun pauseTwiceThenResumeReturnsToPlaying() {
         val game = startedGame()
         game.pause()
@@ -365,6 +430,14 @@ class GameInputTest {
         game.tick(100)
         game.pause()
         assertEquals(100L, game.tick(500).snapshot.elapsedMs)
+        val floor = Board.fromText(List(18) { "...####..." }.joinToString("\n"))
+        val over = startedGame(floor)
+        over.tick(100)
+        over.tick(0, listOf(Input.HardDrop)) // block out at 100 ms
+        assertEquals(GameStatus.GAME_OVER, over.status)
+        val afterOver = over.tick(1000)
+        assertEquals(100L, afterOver.snapshot.elapsedMs)
+        assertEquals(emptyList<GameEvent>(), afterOver.events)
     }
 
     @Test
