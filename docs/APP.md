@@ -147,7 +147,7 @@ data class Palette(
 ## 6. Game screen layout (portrait)
 
 ```
-Column(fillMaxSize, background = palette.background, padding 12.dp)
+Column(fillMaxSize, background = palette.background, padding 12.dp, verticalArrangement = spacedBy(8.dp))
  ├─ Hud                         score / level / lines in one row
  ├─ Row(weight 1f, fillMaxWidth, spacedBy 8.dp)
  │   ├─ Column(width 56.dp)      "HOLD" label (textMuted, 12.sp) + PiecePreview(hold, dimmed = !holdAvailable), fillMaxWidth, square
