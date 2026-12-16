@@ -222,7 +222,8 @@ Screen coordinates: x grows right, **y grows down** (Android convention).
 - `onDown`: remember start point and time, `anchorX = x`, `axis = UNDECIDED`,
   `softDropping = false`, clear velocity samples, add a sample. Returns empty.
 - `onMove`: add a sample; drop samples older than `timeMs - VELOCITY_WINDOW_MS`.
-  If `axis == UNDECIDED` and distance from start `>= TOUCH_SLOP`, lock the axis:
+  If `axis == UNDECIDED` and the straight-line distance from start (`hypot(dx, dy)`)
+  is `>= TOUCH_SLOP`, lock the axis (the soft-drop check below also runs on this same move):
   HORIZONTAL if `|dx| >= |dy|`, else VERTICAL.
   - HORIZONTAL: while `x - anchorX >= cellWidthPx` emit `MoveRightPressed, MoveRightReleased`
     and `anchorX += cellWidthPx`; while `anchorX - x >= cellWidthPx` emit
