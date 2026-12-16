@@ -7,7 +7,9 @@ You are implementing one GitHub issue in this repo. Follow these steps exactly.
 1. Read the whole issue:
    `gh issue view <number> --repo DavidZ3/stackfall --json title,body,labels,milestone,state --jq '.title, .body'`.
    (Plain `gh issue view <number>` without `--json` fails on this machine with a "Projects
-   (classic) is being deprecated" GraphQL error. Always pass `--json`.)
+   (classic) is being deprecated" GraphQL error. Always pass `--json`. `gh pr edit` fails the
+   same way; to change a PR body afterwards use
+   `gh api -X PATCH repos/DavidZ3/stackfall/pulls/<pr> -f body="..."`.)
 2. Read every doc section the issue links to (`docs/ENGINE.md`, `docs/APP.md`).
    Those docs are the spec. Do not invent behavior that is not written down.
 3. Check the issue's **Depends on** list. Every listed issue must be closed:

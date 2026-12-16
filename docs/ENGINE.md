@@ -141,8 +141,8 @@ fun Board.clearRows(rows: List<Int>): Board   // remove those rows; every row ab
 - `fun spawn(type: PieceType): ActivePiece` returns rotation `SPAWN` at:
   - I, J, L, S, T, Z: `x = 3, y = 17` (cells occupy rows 18..19; I occupies row 19 only)
   - O: `x = 4, y = 18` (cells occupy columns 4..5, rows 18..19)
-- `fun isLockOut(cells: List<Cell>): Boolean` is true when **every** cell has
-  `y >= Board.VISIBLE_HEIGHT`.
+- `fun isLockOut(cells: List<Cell>): Boolean` is true when the list is not empty and **every**
+  cell has `y >= Board.VISIBLE_HEIGHT` (an empty list returns false).
 
 Game over happens in exactly two ways:
 
