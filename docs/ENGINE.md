@@ -447,8 +447,8 @@ data class GameSnapshot(
     val score: Long,
     val level: Int,
     val lines: Int,
-    val combo: Int,
-    val backToBack: Boolean,
+    val combo: Int,                // scoring.combo
+    val backToBack: Boolean,         // scoring.backToBackActive
     val elapsedMs: Long,          // ms of PLAYING time simulated so far
 )
 
