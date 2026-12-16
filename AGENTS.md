@@ -115,3 +115,22 @@ new warning your change introduced, must be fixed or explained in the PR.
   `gh run watch <id> --repo DavidZ3/stackfall`. Never merge, even when CI is green.
 - Do not merge the PR yourself. Do not push to main directly. Do not push tags.
 - If a step failed or you skipped something, say so plainly in the PR body.
+
+## 7. Review rounds
+
+Every PR is reviewed by a separate reviewer agent following [REVIEWING.md](REVIEWING.md). Your
+tests are reviewed as strictly as your code, including a "which plausible bugs would these
+tests miss" pass, so write tests that would fail for a wrong implementation.
+
+When you are asked to address a review:
+
+1. Read every review comment: `gh api repos/DavidZ3/stackfall/issues/<pr>/comments --jq '.[].body'`.
+2. Work in the PR's existing worktree (or recreate it from the PR branch:
+   `git worktree add ../stackfall-issue-<n> origin/<branch>` then `git checkout -B <branch> origin/<branch>`).
+3. For each finding: fix it, or, if you believe it is wrong, explain why with a reference to the
+   spec or issue. Do not silently skip any finding.
+4. Run the Verify commands again. Commit (`Address review round <n> (#<issue>)`) and push to
+   the same branch with `git push origin <branch>`.
+5. Post one reply comment listing every finding by number with `fixed in <commit>` or
+   `disputed: <reason>`:
+   `gh api repos/DavidZ3/stackfall/issues/<pr>/comments -F body=@reply.md`.
