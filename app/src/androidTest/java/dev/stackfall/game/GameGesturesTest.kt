@@ -90,6 +90,25 @@ class GameGesturesTest {
         assertNotEquals("a new piece should spawn", null, after.active)
     }
 
+    @Test
+    fun fastUpFlickHoldsActivePiece() {
+        val cell = cellWidthPx()
+        val before = checkNotNull(viewModel.state.value.active)
+
+        composeRule.onNodeWithTag(PLAYFIELD).performTouchInput {
+            down(center)
+            moveTo(center + Offset(0f, -cell * 2f), delayMillis = 20)
+            moveTo(center + Offset(0f, -cell * 4f), delayMillis = 20)
+            moveTo(center + Offset(0f, -cell * 6f), delayMillis = 20)
+            up()
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+
+        val after = viewModel.state.value
+        assertEquals(before.type, after.hold)
+        assertNotEquals(null, after.active)
+    }
+
     private fun advanceFramesUntil(condition: () -> Boolean) {
         repeat(MAX_FRAMES) {
             if (condition()) return
