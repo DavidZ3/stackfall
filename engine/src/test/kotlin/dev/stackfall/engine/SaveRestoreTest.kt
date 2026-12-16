@@ -38,6 +38,8 @@ class SaveRestoreTest {
 
     private fun repeatedMove(move: List<Input>, count: Int): List<Input> = List(count) { move }.flatten()
 
+    private fun spawnedType(events: List<GameEvent>): PieceType = (events.last() as GameEvent.Spawned).type
+
     @Test
     fun roundTripRestoresIdenticalSnapshot() {
         val script = scriptedInputs(99, 400)
@@ -151,7 +153,7 @@ class SaveRestoreTest {
     }
 
     @Test
-    fun savedLockTimerAndGravityAccumulatorContinueTheLockCountdown() {
+    fun savedLockTimerContinuesTheLockCountdown() {
         val original = groundedGame()
 
         val saved = original.save()
@@ -200,9 +202,8 @@ class SaveRestoreTest {
     }
 
     /**
-     * Ledge: the stack is 5 high on the left (cols 0..4), a 2-row floor on the right (cols 0..8 of rows 0..1).
-     * The I piece lands on cols 3..4 at y = 3, which saves lowestY = 3. Two moves right
-     * (x = 3 to 5) leave it grounded-then-airborne with resets = 2, with maxLockResets = 2.
+     * A one-row shelf at y = 4 (cols 0 to 4), empty rows 2 and 3 under it, and a two-row floor
+     * at y = 0 and 1 (cols 0 to 8). Column 9 is empty everywhere.
      */
     private val ledgeBoard = Board.fromText(
         listOf("#####.....", "..........", "..........", "#########.", "#########.").joinToString("\n"),
@@ -228,11 +229,11 @@ class SaveRestoreTest {
         original.resume()
         restored.resume()
         // The piece falls to y = 2, 1, 0 (at 15000, 16000 and 17000 ms). Going below the saved
-        // lowest row (3) resets the resets count. It lands on the floor at y = 0 without locking.
+        // lowest row (3) clears the reset count, and it lands on the floor at y = 0 without locking.
         assertTrue(tickBoth(original, restored, 3000).events.isEmpty())
-        // Grounded at 17000 ms for 200 ms, timer = 200 before the move.
+        // Grounded at 17000 ms: the landing step set the timer to 1, so after 200 more ms it reads 201.
         assertTrue(tickBoth(original, restored, 200).events.isEmpty())
-        // Both games fell below the saved lowest row, which cleared the count: this move resets the timer.
+        // Both games fell below the saved lowest row, so the count was cleared: this move resets the timer.
         assertEquals(listOf<GameEvent>(GameEvent.Moved), tickBoth(original, restored, 0, moveLeft).events)
         // 499 ms after the move, not yet locked.
         assertTrue(tickBoth(original, restored, 499).events.isEmpty())
@@ -252,45 +253,106 @@ class SaveRestoreTest {
     }
 
     /**
-     * Board for the scoring test. Rows 8 and 9 are missing only columns 4 and 5, so the O piece
-     * (the second piece of seed 42) completes them: a double. Rows 0 to 7 are missing only column 9,
-     * so the I pieces dropped down column 9 clear four rows each.
+     * Columns 3 to 6 are filled in rows 0 and 1, so an I piece dropped at x = 3 lands at y = 0 (SPAWN cells
+     * on row 2). Clockwise rotation: kicks 0 to 3 are blocked (cells hit the support or the floor), and kick 4
+     * (+1, +2) puts it at RIGHT (4, 2): two rows above its lowest row 0 (ENGINE.md 9, table I, SPAWN to RIGHT).
      */
-    private val scoringBoard = Board.fromText(
-        (listOf("####..####", "####..####") + List(8) { "#########." }).joinToString("\n"),
-    )
+    private val liftedBoard = Board.fromText(listOf("...####...", "...####...").joinToString("\n"))
 
     @Test
-    fun savedScoringAndQueueStateSurvivesAQuadChainAndALevelUp() {
-        val original = Game(GameConfig(seed = 42), scoringBoard)
-        // Seed 42 bag: I O J L Z S T | I O J S T L Z | L I T O J S Z. Hold the first I for later.
-        assertEquals(listOf<GameEvent>(GameEvent.Spawned(PieceType.I)), original.start().events)
-        assertEquals(
-            listOf(GameEvent.Held(PieceType.I), GameEvent.Spawned(PieceType.O)),
-            original.tick(0, listOf(Input.Hold)).events,
-        )
+    fun restoredLowestRowBelowALiftedPieceKeepsTheResetCount() {
+        val original = Game(GameConfig(seed = 42, maxLockResets = 2), liftedBoard)
+        original.start()
+        // The I piece lands at y = 0 after 17000 ms (17 rows at 1000 ms each).
+        original.tick(17000)
+        // Rotation lifts it to RIGHT (4, 2) (resets 1). One step right to x = 5 leaves the support:
+        // column 7 is empty below, so the piece is airborne with resets = 2 (the cap).
+        original.tick(0, listOf(Input.RotateCw))
+        original.tick(0, moveRight)
+        original.pause()
 
-        // O falls 10 rows (y 18 to 8) and locks 499 ms after landing: a double worth 300 at level 1.
+        val saved = original.save()
+        assertEquals(ActivePiece(PieceType.I, Rotation.RIGHT, 5, 2), saved.active)
+        // lowestY is the lowest row reached (0), not the piece row (2).
+        assertEquals(0, saved.lowestY)
+        assertEquals(2, saved.lockResets)
+        assertEquals(0, saved.lockTimerMs)
+
+        val restored = Game.restore(saved)
+        original.resume()
+        restored.resume()
+        // The piece falls to y = 1 and y = 0 (not below lowestY 0 at y = 1, so no reset),
+        // lands on the floor at 19000 ms with the timer at 1.
+        assertTrue(tickBoth(original, restored, 2000).events.isEmpty())
+        // 200 more grounded ms: timer 201.
+        assertTrue(tickBoth(original, restored, 200).events.isEmpty())
+        // The cap is reached, so this move does not reset: the timer keeps running (201).
+        assertEquals(listOf<GameEvent>(GameEvent.Moved), tickBoth(original, restored, 0, moveRight).events)
+        // 298 more ms: timer 499, not locked.
+        assertTrue(tickBoth(original, restored, 298).events.isEmpty())
+        // Timer reaches 500 in the original. A restored game that lost the lowest row would have reset.
+        val locked = tickBoth(original, restored, 1)
         assertEquals(
             listOf(
-                GameEvent.PieceLocked(PieceType.O, listOf(Cell(4, 8), Cell(5, 8), Cell(4, 9), Cell(5, 9))),
-                GameEvent.LinesCleared(rows = listOf(8, 9), points = 300, combo = 0, backToBack = false),
-                GameEvent.Spawned(PieceType.J),
+                GameEvent.PieceLocked(PieceType.I, listOf(Cell(8, 0), Cell(8, 1), Cell(8, 2), Cell(8, 3))),
+                GameEvent.Spawned(PieceType.O),
             ),
-            original.tick(10499).events,
+            locked.events,
+        )
+    }
+
+    /**
+     * Rows 12 and 13 are missing only columns 4 and 5, so the O piece (the second piece of seed 42)
+     * completes them: a double. Rows 0 to 11 are missing only column 9, so I pieces dropped down
+     * column 9 clear four rows each.
+     */
+    private val scoringBoard = Board.fromText(
+        (listOf("####..####", "####..####") + List(12) { "#########." }).joinToString("\n"),
+    )
+
+    /**
+     * Plays from the start to just after the first quad: a double, then a quad. The I piece that the
+     * queue holds next is active afterwards, and the back-to-back chain is on with combo 0.
+     */
+    private fun playToFirstQuad(): Game {
+        val game = Game(GameConfig(seed = 42), scoringBoard)
+        // Seed 42 bag: I O J L Z S T | I O J S T L Z | L I T O J S Z. The first I goes to hold.
+        assertEquals(listOf<GameEvent>(GameEvent.Spawned(PieceType.I)), game.start().events)
+        assertEquals(
+            listOf(GameEvent.Held(PieceType.I), GameEvent.Spawned(PieceType.O)),
+            game.tick(0, listOf(Input.Hold)).events,
         )
 
-        // Four pieces (J, L, Z, S) land in columns 3 to 5 without touching column 9 or clearing rows.
-        for (next in listOf(PieceType.L, PieceType.Z, PieceType.S, PieceType.T)) {
-            val events = tickUntilLock(original)
+        // O falls 6 rows (y 18 to 12) and locks 499 ms after landing at 6000 ms: a double worth 300 at level 1.
+        assertEquals(
+            listOf(
+                GameEvent.PieceLocked(PieceType.O, listOf(Cell(4, 12), Cell(5, 12), Cell(4, 13), Cell(5, 13))),
+                GameEvent.LinesCleared(rows = listOf(12, 13), points = 300, combo = 0, backToBack = false),
+                GameEvent.Spawned(PieceType.J),
+            ),
+            game.tick(6499).events,
+        )
+
+        // Four pieces (J, L, Z, S) move to columns 0 to 2 or 6 to 8, so none touches column 9 or
+        // blocks the spawn area, and no row is completed.
+        val fillerMoves = listOf(
+            repeatedMove(moveLeft, 3),
+            repeatedMove(moveRight, 3),
+            repeatedMove(moveLeft, 3),
+            repeatedMove(moveRight, 3),
+        )
+        val afterFiller = listOf(PieceType.L, PieceType.Z, PieceType.S, PieceType.T)
+        for (index in afterFiller.indices) {
+            game.tick(0, fillerMoves[index])
+            val events = tickUntilLock(game)
             assertEquals(2, events.size)
-            assertEquals(GameEvent.Spawned(next), events.last())
+            assertEquals(GameEvent.Spawned(afterFiller[index]), events.last())
         }
 
         // The active T goes to hold, and the held I comes back at the spawn position.
         assertEquals(
             listOf(GameEvent.Held(PieceType.T), GameEvent.Spawned(PieceType.I)),
-            original.tick(0, listOf(Input.Hold)).events,
+            game.tick(0, listOf(Input.Hold)).events,
         )
 
         // Quad 1: rotate clockwise (column 5), move right 4 columns to column 9, drop 17 rows (2 points each).
@@ -308,12 +370,22 @@ class SaveRestoreTest {
                 GameEvent.LinesCleared(rows = listOf(0, 1, 2, 3), points = 800, combo = 0, backToBack = false),
                 GameEvent.Spawned(PieceType.I),
             ),
-            original.tick(0, quad1).events,
+            game.tick(0, quad1).events,
         )
+        return game
+    }
 
+    /** The quad 2 keys: rotate, move to column 9, hard drop. Used after [playToFirstQuad]. */
+    private val quadKeys = listOf(Input.RotateCw) + repeatedMove(moveRight, 4) + listOf(Input.HardDrop)
+
+    /**
+     * Plays from the start to just after the second quad: a double, then two back-to-back quads.
+     * The O piece of the ninth piece is active afterwards, with combo 1 and back-to-back on.
+     */
+    private fun playToSecondQuad(): Game {
+        val game = playToFirstQuad()
         // Quad 2 (the eighth piece, I): back-to-back, so 800 * 3 / 2 = 1200, plus combo 1 * 50 = 50 at level 1.
         // Drop 34. Score: 1134 + 34 + 1250 = 2418. Lines 10 reach level 2.
-        val quad2 = listOf(Input.RotateCw) + repeatedMove(moveRight, 4) + listOf(Input.HardDrop)
         assertEquals(
             listOf(
                 GameEvent.Rotated,
@@ -327,29 +399,90 @@ class SaveRestoreTest {
                 GameEvent.LevelUp(2),
                 GameEvent.Spawned(PieceType.O),
             ),
-            original.tick(0, quad2).events,
+            game.tick(0, quadKeys).events,
         )
+        return game
+    }
 
+    @Test
+    fun savedScoringAndQueueStateAfterTheFirstQuad() {
+        val original = playToFirstQuad()
         original.pause()
+
         val saved = original.save()
-        assertEquals(2418L, saved.score)
-        assertEquals(10, saved.lines)
-        assertEquals(2, saved.level)
-        assertEquals(1, saved.combo)
+        assertEquals(1134L, saved.score)
+        assertEquals(6, saved.lines)
+        assertEquals(1, saved.level)
+        assertEquals(0, saved.combo)
         assertEquals(true, saved.backToBack)
         assertEquals(PieceType.T, saved.hold)
         assertEquals(true, saved.holdAvailable)
-        // Pieces 10 to 14 of seed 42 are J S T L Z, and the bag of seed 42 is now empty.
-        assertEquals(listOf(PieceType.J, PieceType.S, PieceType.T, PieceType.L, PieceType.Z), saved.preview)
-        assertEquals(emptyList(), saved.bagRemaining)
-        assertEquals(ActivePiece(PieceType.O, Rotation.SPAWN, 4, 18), saved.active)
+        // Queue after the first quad: the active piece is I (piece 8), then O J S T L (pieces 9 to 13).
+        // Piece 14 (Z) is the only one left in bag 2.
+        assertEquals(listOf(PieceType.O, PieceType.J, PieceType.S, PieceType.T, PieceType.L), saved.preview)
+        assertEquals(listOf(PieceType.Z), saved.bagRemaining)
+        assertEquals(ActivePiece(PieceType.I, Rotation.SPAWN, 3, 17), saved.active)
+        assertEquals(17, saved.lowestY)
+        assertEquals(0, saved.lockResets)
+        assertEquals(0.0, saved.gravityAccumulator)
+    }
 
-        // Eight more pieces, the first of them from bag 3 (L I T O J S Z), so the restored randomizer must refill the bag.
-        // Each piece moves toward a side so the stacks stay low, then hard drops.
-        val restored = Game.restore(saved)
+    @Test
+    fun restoredQuadClearsWithTheSavedComboAndBackToBack() {
+        val original = playToFirstQuad()
+        original.pause()
+        val restored = Game.restore(original.save())
+        // Right after the restore both games report the same state, including combo 0 and back-to-back on.
+        assertEquals(original.snapshot(), restored.snapshot())
+        assertEquals(0, restored.snapshot().combo)
+        assertEquals(true, restored.snapshot().backToBack)
         original.resume()
         restored.resume()
-        val script = listOf(
+
+        // Quad 2 right after the restore: back-to-back on, so 800 * 3 / 2 = 1200; combo 0 -> 1, so + 50 * 1 * 1.
+        // Points 1250 (a combo of 0 or a back-to-back flag of false would give 1200 or 800), level 1 -> 2.
+        assertEquals(
+            listOf(
+                GameEvent.Rotated,
+                GameEvent.Moved,
+                GameEvent.Moved,
+                GameEvent.Moved,
+                GameEvent.Moved,
+                GameEvent.HardDropped(17),
+                GameEvent.PieceLocked(PieceType.I, listOf(Cell(9, 0), Cell(9, 1), Cell(9, 2), Cell(9, 3))),
+                GameEvent.LinesCleared(rows = listOf(0, 1, 2, 3), points = 1250, combo = 1, backToBack = true),
+                GameEvent.LevelUp(2),
+                GameEvent.Spawned(PieceType.O),
+            ),
+            tickBoth(original, restored, 0, quadKeys).events,
+        )
+        assertEquals(1, restored.snapshot().combo)
+        assertEquals(true, restored.snapshot().backToBack)
+        assertEquals(2418L, restored.snapshot().score)
+        assertEquals(original.save(), restored.save())
+    }
+
+    @Test
+    fun restoredGameWithComboKeepsTheSameQueueAcrossTheBagRefill() {
+        val original = playToSecondQuad()
+        original.pause()
+        val saved = original.save()
+        assertEquals(1, saved.combo)
+        assertEquals(true, saved.backToBack)
+        assertEquals(2, saved.level)
+        assertEquals(emptyList(), saved.bagRemaining)
+
+        val restored = Game.restore(saved)
+        // Right after the restore both games report combo 1, back-to-back on, level 2.
+        assertEquals(original.snapshot(), restored.snapshot())
+        assertEquals(1, restored.snapshot().combo)
+        assertEquals(true, restored.snapshot().backToBack)
+        original.resume()
+        restored.resume()
+
+        // Eight pieces (O J S T L Z L I), each moved away from column 9 and hard dropped. None
+        // completes a row, so the queue crosses the bag refill (piece 15 is the first of bag 3).
+        val drops = listOf(
             repeatedMove(moveLeft, 4),
             repeatedMove(moveRight, 3),
             repeatedMove(moveLeft, 3),
@@ -360,11 +493,10 @@ class SaveRestoreTest {
             repeatedMove(moveLeft, 3),
         ).map { it + Input.HardDrop }
         val spawned = mutableListOf<PieceType>()
-        for (inputs in script) {
-            val result = tickBoth(original, restored, 0, inputs)
-            spawned += (result.events.last() as GameEvent.Spawned).type
+        for (inputs in drops) {
+            spawned += spawnedType(tickBoth(original, restored, 0, inputs).events)
         }
-        // Spawned after each of the 8 locks: J S T L Z L I T (positions 10 to 17 of seed 42).
+        // Spawned after each of the 8 locks: seed 42 pieces 10 to 17 are J S T L Z L I T.
         assertEquals(
             listOf(PieceType.J, PieceType.S, PieceType.T, PieceType.L, PieceType.Z, PieceType.L, PieceType.I, PieceType.T),
             spawned,
@@ -412,8 +544,7 @@ class SaveRestoreTest {
         // Hard drop 8 pieces in a row. Spawned pieces after each lock: O J L Z S T I O (seed 42, pieces 2 to 9).
         val spawned = mutableListOf<PieceType>()
         repeat(8) {
-            val result = tickBoth(original, restored, 0, listOf(Input.HardDrop))
-            spawned += (result.events.last() as GameEvent.Spawned).type
+            spawned += spawnedType(tickBoth(original, restored, 0, listOf(Input.HardDrop)).events)
         }
         assertEquals(
             listOf(PieceType.O, PieceType.J, PieceType.L, PieceType.Z, PieceType.S, PieceType.T, PieceType.I, PieceType.O),
