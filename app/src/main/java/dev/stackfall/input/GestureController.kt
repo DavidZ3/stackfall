@@ -14,7 +14,7 @@ import kotlin.math.hypot
  * @param widthPx width of the play area in pixels, used to pick the rotation side of a tap.
  * @param cellWidthPx width of one board cell in pixels, the drag distance per horizontal step.
  * @param density screen density, used to convert the dp constants to pixels.
- * @throws IllegalArgumentException if any of the three sizes is not greater than zero.
+ * @throws IllegalArgumentException if width or cell width is below 1 px, or density is not above zero.
  */
 class GestureController(
     private val widthPx: Float,
@@ -22,7 +22,7 @@ class GestureController(
     private val density: Float,
 ) {
     init {
-        require(widthPx > 0f && cellWidthPx > 0f && density > 0f)
+        require(widthPx >= 1f && cellWidthPx >= 1f && density > 0f)
     }
 
     private var startX = 0f

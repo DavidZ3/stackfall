@@ -59,10 +59,30 @@ class GestureControllerTest {
         GestureController(widthPx = Float.NaN, cellWidthPx = 40f, density = 2f)
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun nanCellWidthIsRejected() {
+        GestureController(widthPx = 400f, cellWidthPx = Float.NaN, density = 2f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun nanDensityIsRejected() {
+        GestureController(widthPx = 400f, cellWidthPx = 40f, density = Float.NaN)
+    }
+
     @Test
-    fun smallPositiveSizesAreAccepted() {
-        val c = GestureController(widthPx = 0.5f, cellWidthPx = 0.5f, density = 0.5f)
+    fun oneBySizeIsAccepted() {
+        val c = GestureController(widthPx = 1f, cellWidthPx = 1f, density = 0.5f)
         assertEquals(emptyList<Input>(), c.onDown(0f, 0f, 0))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun widthJustBelowOnePxIsRejected() {
+        GestureController(widthPx = 0.999f, cellWidthPx = 1f, density = 0.5f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun cellWidthJustBelowOnePxIsRejected() {
+        GestureController(widthPx = 400f, cellWidthPx = 0.999f, density = 0.5f)
     }
 
     // Taps
@@ -453,16 +473,7 @@ class GestureControllerTest {
         assertEquals(listOf<Input>(SoftDropPressed), c.onDown(200f, 300f, 0) + c.onMove(200f, 350f, 10))
         assertEquals(listOf<Input>(SoftDropReleased), c.onCancel())
         assertEquals(emptyList<Input>(), c.onCancel())
-        assertEquals(emptyList<Input>(), c.onUp(200f, 300f, 1000))
-    }
-
-    @Test
-    fun cancelDuringSoftDropReleasesIt() {
-        val c = controller()
-        c.onDown(200f, 300f, 0)
-        c.onMove(200f, 330f, 50)
-        assertEquals(listOf<Input>(SoftDropPressed), c.onMove(200f, 360f, 100))
-        assertEquals(listOf<Input>(SoftDropReleased), c.onCancel())
+        assertEquals(emptyList<Input>(), c.onDown(200f, 300f, 1000) + c.onUp(200f, 300f, 2000))
     }
 
     @Test
@@ -502,5 +513,53 @@ class GestureControllerTest {
             c.onMove(200f, 560f, 1060) +
             c.onUp(200f, 600f, 1090)
         assertEquals(listOf<Input>(SoftDropPressed, SoftDropReleased), out)
+    }
+
+    @Test
+    fun flickDownJustUnderFifteenHundredDpPerSDoesNotHardDrop() {
+        val c = controller()
+        val out = c.onDown(200f, 300f, 1000) + c.onMove(200f, 350f, 1016) + c.onUp(200f, 396f, 1033)
+        assertEquals(listOf<Input>(SoftDropPressed, SoftDropReleased), out)
+    }
+
+    @Test
+    fun flickDownJustUnderFifteenHundredByMicroMarginDoesNotHardDrop() {
+        val c = controller()
+        val out = c.onDown(200f, 300f, 1000) + c.onMove(200f, 350f, 1016) + c.onUp(200f, 599.9f, 1100)
+        assertEquals(listOf<Input>(SoftDropPressed, SoftDropReleased), out)
+    }
+
+    @Test
+    fun flickUpJustUnderFifteenHundredByMicroMarginDoesNotHold() {
+        val c = controller()
+        val out = c.onDown(200f, 600f, 1000) + c.onMove(200f, 550f, 1016) + c.onUp(200f, 300.1f, 1100)
+        assertEquals(emptyList<Input>(), out)
+    }
+
+    @Test
+    fun slowDriftThenSlowLiftDoesNotHardDrop() {
+        val c = controller()
+        val out = c.onDown(200f, 300f, 0) +
+            c.onMove(200f, 400f, 100) +
+            c.onMove(200f, 500f, 200) +
+            c.onMove(200f, 600f, 300) +
+            c.onMove(200f, 700f, 400) +
+            c.onUp(200f, 720f, 500)
+        assertEquals(listOf<Input>(SoftDropPressed, SoftDropReleased), out)
+    }
+
+    @Test
+    fun sampleOneMsOlderThanWindowIsIgnored() {
+        val c = controller()
+        val out = c.onDown(200f, 300f, 0) + c.onMove(200f, 330f, 60) + c.onUp(200f, 500f, 101)
+        assertEquals(listOf<Input>(HardDrop), out)
+    }
+
+    @Test
+    fun downWithoutPriorUpStartsCleanGesture() {
+        val c = controller()
+        assertEquals(listOf<Input>(SoftDropPressed), c.onDown(200f, 300f, 0) + c.onMove(200f, 350f, 10))
+        assertEquals(emptyList<Input>(), c.onDown(300f, 500f, 20))
+        assertEquals(listOf<Input>(RotateCw), c.onUp(301f, 500f, 100))
     }
 }
