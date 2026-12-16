@@ -64,19 +64,28 @@ Wait for the boot to finish before running Gradle (a cold boot takes a few minut
 
 ### Release builds
 
-`assembleRelease` signs with your upload key when one is configured. When no signing input is
-configured it falls back to the debug key, so the release APK can always be installed for testing
-(but it is not suitable for publishing).
+`assembleRelease` (APK) and `bundleRelease` (AAB, the format Play uploads) sign with your upload
+key when one is configured. When no signing input is configured they fall back to the debug key,
+so a release build can always be installed for testing. A debug-signed release is not suitable for
+publishing.
 
-The signing inputs are read from `keystore.properties` in the repo root, or from environment
-variables. A value in `keystore.properties` takes precedence over the environment variable.
+The signing inputs come from `keystore.properties` in the repo root or from environment variables
+(`SIGNING_*`, see the table). Precedence is per key: a value in `keystore.properties` wins over the
+environment variable for that same key, and the two sources can be mixed. A blank value (empty or
+only spaces) counts as not set, so an undefined CI secret falls back to the debug key.
 
 | Property in `keystore.properties` | Environment variable | Meaning |
 |---|---|---|
-| `storeFile` | `SIGNING_STORE_FILE` | Path to the keystore, relative to the repo root |
+| `storeFile` | `SIGNING_STORE_FILE` | Path to the keystore. Repo-relative or absolute |
 | `storePassword` | `SIGNING_STORE_PASSWORD` | Keystore password |
 | `keyAlias` | `SIGNING_KEY_ALIAS` | Alias of the upload key |
 | `keyPassword` | `SIGNING_KEY_PASSWORD` | Password of the upload key |
+
+Once `storeFile` is set, all four values are required. If one is missing or wrong, the build fails
+instead of silently falling back to the debug key.
+
+In a `.properties` file a backslash is an escape character, so write paths with forward slashes
+(`storeFile=C:/keys/stackfall-upload.jks`), or double the backslashes (`C:\\keys\\...`).
 
 Example `keystore.properties` (keep it out of git; it is gitignored, and so are `*.jks` and `*.keystore`):
 
@@ -87,5 +96,14 @@ keyAlias=upload
 keyPassword=...
 ```
 
-The release signing config is used only when `storeFile` is set. Never commit the keystore or the
-passwords.
+To create the upload key (run once, and choose the passwords yourself):
+
+```bash
+keytool -genkeypair -v -keystore ../stackfall-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Back up the keystore and its passwords somewhere outside the repo, for example a password manager
+and an encrypted backup. Losing the upload key means you can no longer publish updates under the
+same app identity.
+
+Never commit the keystore or the passwords.
