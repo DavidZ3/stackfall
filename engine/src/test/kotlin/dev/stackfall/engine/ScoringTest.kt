@@ -99,6 +99,101 @@ class ScoringTest {
     }
 
     @Test
+    fun workedExampleMarksSecondAndFourthLockAsBackToBack() {
+        val scoring = Scoring()
+        val results = listOf(4, 4, 0, 4).map { scoring.onLock(it) }
+
+        assertEquals(listOf(false, true, false, true), results.map { it.backToBack })
+    }
+
+    @Test
+    fun backToBackActiveIsKeptAcrossZeroLineLockAndClearedBySmallerClear() {
+        val scoring = Scoring()
+        scoring.onLock(4)
+        assertTrue(scoring.backToBackActive)
+        scoring.onLock(4)
+        assertTrue(scoring.backToBackActive)
+        scoring.onLock(0)
+        assertTrue(scoring.backToBackActive)
+        scoring.onLock(2)
+        assertFalse(scoring.backToBackActive)
+    }
+
+    @Test
+    fun tripleBeforeQuadIsNotBackToBackAndScoresBaseOnly() {
+        val scoring = Scoring()
+        val results = listOf(3, 4).map { scoring.onLock(it) }
+
+        assertEquals(listOf(500, 850), results.map { it.points })
+        assertEquals(listOf(false, false), results.map { it.backToBack })
+    }
+
+    @Test
+    fun tripleBreaksBackToBackChainAndIsNeverBackToBack() {
+        val scoring = Scoring()
+        val results = listOf(4, 3).map { scoring.onLock(it) }
+
+        assertEquals(listOf(800, 550), results.map { it.points })
+        assertEquals(listOf(false, false), results.map { it.backToBack })
+        assertFalse(scoring.backToBackActive)
+    }
+
+    @Test
+    fun comboAndBasePointsScaleWithStartLevelAcrossLocks() {
+        val scoring = Scoring(startLevel = 3)
+        val results = listOf(1, 1, 1).map { scoring.onLock(it) }
+
+        assertEquals(listOf(300, 450, 600), results.map { it.points })
+    }
+
+    @Test
+    fun lockPointsUseLevelBeforeTheLockThatRaisesIt() {
+        val scoring = Scoring()
+        repeat(9) {
+            scoring.onLock(1)
+            scoring.onLock(0)
+        }
+        val tenthLine = scoring.onLock(1)
+        assertEquals(100, tenthLine.points)
+        assertTrue(tenthLine.levelUp)
+        assertEquals(2, scoring.level)
+
+        val nextLock = scoring.onLock(1)
+        assertEquals(300, nextLock.points)
+        assertEquals(1, nextLock.combo)
+    }
+
+    @Test
+    fun levelUpLockWithLiveComboUsesLevelBeforeForComboPoints() {
+        val scoring = Scoring()
+        val results = List(11) { scoring.onLock(1) }
+
+        assertEquals(550, results[9].points)
+        assertTrue(results[9].levelUp)
+        assertEquals(1200, results[10].points)
+    }
+
+    @Test
+    fun restoreSetsEveryCounterAndKeepsComboAndBackToBackState() {
+        val scoring = Scoring()
+        scoring.restore(1234L, 25, 3, 2, true)
+
+        assertEquals(1234L, scoring.score)
+        assertEquals(25, scoring.lines)
+        assertEquals(3, scoring.level)
+        assertEquals(2, scoring.combo)
+        assertTrue(scoring.backToBackActive)
+
+        val next = scoring.onLock(4)
+        assertEquals(4050, next.points)
+        assertTrue(next.backToBack)
+        assertEquals(3, next.combo)
+        assertEquals(5284L, scoring.score)
+        assertEquals(29, scoring.lines)
+        assertFalse(next.levelUp)
+    }
+
+    @Test
     fun outOfRangeLinesClearedThrows() {
         assertFailsWith<IllegalArgumentException> { Scoring().onLock(5) }
         assertFailsWith<IllegalArgumentException> { Scoring().onLock(-1) }
