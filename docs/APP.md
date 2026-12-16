@@ -219,6 +219,9 @@ Constants (dp values are converted with `px = dp * density`):
 
 Screen coordinates: x grows right, **y grows down** (Android convention).
 
+Construction: `require(widthPx > 0f && cellWidthPx > 0f && density > 0f)`. The composable creates
+(or recreates) the controller only after it has a non-zero measured size.
+
 - `onDown`: remember start point and time, `anchorX = x`, `axis = UNDECIDED`,
   `softDropping = false`, clear velocity samples, add a sample. Returns empty.
 - `onMove`: add a sample; drop samples older than `timeMs - VELOCITY_WINDOW_MS`.
@@ -239,7 +242,10 @@ Screen coordinates: x grows right, **y grows down** (Android convention).
      Total `dyDp = (y - startY) / density`.
      If `dyDp >= FLICK_MIN_DISTANCE && vy >= FLICK_MIN_VELOCITY` emit `HardDrop`.
      If `dyDp <= -FLICK_MIN_DISTANCE && vy <= -FLICK_MIN_VELOCITY` emit `Hold`.
+  4. Reset state (the gesture is over; a later `onCancel` emits nothing).
 - `onCancel`: emit `SoftDropReleased` if `softDropping`; reset state.
+- Velocity uses only samples inside the window: a sample is dropped when its time is
+  `< timeMs - VELOCITY_WINDOW_MS` (a sample exactly 100 ms old is kept).
 
 `GestureModifier.kt` provides `fun Modifier.gameGestures(onInput: (Input) -> Unit): Modifier`
 that feeds pointer events into a `GestureController` (created with the composable's size and
