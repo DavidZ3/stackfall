@@ -70,9 +70,8 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
     }
 
     /**
-     * Advances the game by [dtMs] milliseconds, simulated in 1 ms steps.
-     *
-     * Input handling is not implemented yet; [inputs] are accepted and ignored.
+     * Applies [inputs] in order, then advances the game by [dtMs] milliseconds, simulated in 1 ms
+     * steps (ENGINE.md 14.1). Inputs are dropped when the game is not PLAYING.
      *
      * @throws IllegalArgumentException if [dtMs] is negative.
      */
@@ -80,12 +79,73 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
         require(dtMs >= 0) { "dtMs must be >= 0, was $dtMs" }
         events.clear()
         if (gameStatus != GameStatus.PLAYING) return TickResult(snapshot(), emptyList())
-        // inputs are handled in #54
+        for (input in inputs) {
+            if (gameStatus != GameStatus.PLAYING) break
+            applyInput(input)
+        }
         for (ms in 0L until dtMs) {
             if (gameStatus != GameStatus.PLAYING) break
             step()
         }
         return TickResult(snapshot(), events.toList())
+    }
+
+    /** Applies one player input (ENGINE.md 14.3). */
+    private fun applyInput(input: Input) {
+        when (input) {
+            Input.MoveLeftPressed -> applyShift(autoShift.press(Direction.LEFT))
+            Input.MoveRightPressed -> applyShift(autoShift.press(Direction.RIGHT))
+            Input.MoveLeftReleased -> autoShift.release(Direction.LEFT)
+            Input.MoveRightReleased -> autoShift.release(Direction.RIGHT)
+            Input.SoftDropPressed -> setSoftDrop(held = true)
+            Input.SoftDropReleased -> setSoftDrop(held = false)
+            Input.RotateCw -> rotateActive(clockwise = true)
+            Input.RotateCcw -> rotateActive(clockwise = false)
+            Input.HardDrop -> hardDrop()
+            Input.Hold -> hold()
+        }
+    }
+
+    private fun setSoftDrop(held: Boolean) {
+        softDropHeld = held
+        gravityAccumulator = 0.0
+    }
+
+    /** Rotates the active piece if a wall-kick offset fits (ENGINE.md 9 and 14.3). */
+    private fun rotateActive(clockwise: Boolean) {
+        val piece = piece()
+        val wasGrounded = board.isGrounded(piece)
+        val rotated = Rotator.rotate(board, piece, clockwise) ?: return
+        active = rotated
+        lockDelay.onSuccessfulMoveOrRotate(wasGrounded)
+        events += GameEvent.Rotated
+        onRowReached(rotated.y)
+    }
+
+    /** Drops the active piece to the floor, scores it, and locks it (ENGINE.md 14.3). */
+    private fun hardDrop() {
+        val piece = piece()
+        val distance = board.dropDistance(piece)
+        active = piece.moved(0, -distance)
+        scoring.onHardDrop(distance)
+        events += GameEvent.HardDropped(distance)
+        lockActive()
+    }
+
+    /** Swaps the active piece with the hold slot if a hold is available (ENGINE.md 13 and 14.3). */
+    private fun hold() {
+        val current = piece()
+        val outcome = holdSlot.hold(current.type) ?: return
+        events += GameEvent.Held(current.type)
+        spawnNext(outcome.previouslyHeld ?: queue.take())
+    }
+
+    /** Records that the active piece reached row [y], resetting lock delay when it is a new low. */
+    private fun onRowReached(y: Int) {
+        if (y < lowestY) {
+            lowestY = y
+            lockDelay.onReachedNewLowestRow()
+        }
     }
 
     /** One 1 ms simulation step (ENGINE.md 14.2). */
@@ -109,10 +169,7 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
             active = moved
             gravityAccumulator -= interval
             if (softDropHeld) scoring.onSoftDropRow()
-            if (moved.y < lowestY) {
-                lowestY = moved.y
-                lockDelay.onReachedNewLowestRow()
-            }
+            onRowReached(moved.y)
         }
     }
 
