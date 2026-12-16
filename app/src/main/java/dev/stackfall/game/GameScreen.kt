@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,9 +56,9 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
                 Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.width(SIDE_COLUMN_WIDTH), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("HOLD", color = palette.textMuted, fontSize = 12.sp)
                     PiecePreview(
                         type = snapshot.hold,
@@ -73,10 +73,10 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
                     snapshot = { snapshot },
                     palette = palette,
                     modifier = Modifier
-                        .fillMaxHeight()
+                        .weight(1f, fill = false)
                         .aspectRatio(0.5f, matchHeightConstraintsFirst = true),
                 )
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.width(SIDE_COLUMN_WIDTH), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("NEXT", color = palette.textMuted, fontSize = 12.sp)
                     repeat(NEXT_PREVIEW_COUNT) { index ->
                         PiecePreview(
@@ -116,3 +116,4 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
 }
 
 private const val NEXT_PREVIEW_COUNT = 5
+private val SIDE_COLUMN_WIDTH = 56.dp
