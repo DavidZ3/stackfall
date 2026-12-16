@@ -1,8 +1,7 @@
 package dev.stackfall.game
 
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -14,21 +13,19 @@ import androidx.compose.ui.graphics.drawscope.Stroke
  * cell edge in pixels.
  */
 fun DrawScope.drawBlock(left: Float, top: Float, size: Float, color: Color) {
-    val inset = BLOCK_INSET * size
-    val innerLeft = left + inset
-    val innerTop = top + inset
-    val innerSize = size - 2 * inset
+    val body = blockRect(left, top, size)
     val radius = CornerRadius(BLOCK_CORNER * size)
     drawRoundRect(
         color = color,
-        topLeft = Offset(innerLeft, innerTop),
-        size = Size(innerSize, innerSize),
+        topLeft = body.topLeft,
+        size = body.size,
         cornerRadius = radius,
     )
+    val highlight = highlightRect(left, top, size)
     drawRoundRect(
         color = Color.White.copy(alpha = HIGHLIGHT_ALPHA),
-        topLeft = Offset(innerLeft, innerTop),
-        size = Size(innerSize, innerSize * HIGHLIGHT_HEIGHT),
+        topLeft = highlight.topLeft,
+        size = highlight.size,
         cornerRadius = radius,
     )
 }
@@ -38,19 +35,34 @@ fun DrawScope.drawBlock(left: Float, top: Float, size: Float, color: Color) {
  * See APP.md section 4.
  */
 fun DrawScope.drawGhost(left: Float, top: Float, size: Float, color: Color) {
-    val inset = BLOCK_INSET * size
+    val body = blockRect(left, top, size)
     drawRoundRect(
         color = color.copy(alpha = GHOST_ALPHA),
-        topLeft = Offset(left + inset, top + inset),
-        size = Size(size - 2 * inset, size - 2 * inset),
+        topLeft = body.topLeft,
+        size = body.size,
         cornerRadius = CornerRadius(BLOCK_CORNER * size),
-        style = Stroke(width = GHOST_STROKE * size),
+        style = Stroke(width = ghostStrokeWidth(size)),
     )
 }
 
-private const val BLOCK_INSET = 0.06f
-private const val BLOCK_CORNER = 0.18f
-private const val HIGHLIGHT_HEIGHT = 0.35f
-private const val HIGHLIGHT_ALPHA = 0.18f
-private const val GHOST_STROKE = 0.08f
-private const val GHOST_ALPHA = 0.5f
+/** The rounded body of a cell: the cell inset by [BLOCK_INSET] of its size on each side. */
+internal fun blockRect(left: Float, top: Float, size: Float): Rect {
+    val inset = BLOCK_INSET * size
+    return Rect(left + inset, top + inset, left + size - inset, top + size - inset)
+}
+
+/** The highlight band: the top [HIGHLIGHT_HEIGHT] of the body rectangle. */
+internal fun highlightRect(left: Float, top: Float, size: Float): Rect {
+    val body = blockRect(left, top, size)
+    return Rect(body.left, body.top, body.right, body.top + body.height * HIGHLIGHT_HEIGHT)
+}
+
+/** Stroke width of a ghost outline for a cell of [size] pixels. */
+internal fun ghostStrokeWidth(size: Float): Float = GHOST_STROKE * size
+
+internal const val BLOCK_INSET = 0.06f
+internal const val BLOCK_CORNER = 0.18f
+internal const val HIGHLIGHT_HEIGHT = 0.35f
+internal const val HIGHLIGHT_ALPHA = 0.18f
+internal const val GHOST_STROKE = 0.08f
+internal const val GHOST_ALPHA = 0.5f

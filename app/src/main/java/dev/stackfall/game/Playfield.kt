@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
@@ -20,25 +21,42 @@ import dev.stackfall.ui.theme.Palette
 @Composable
 fun Playfield(snapshot: () -> GameSnapshot, palette: Palette, modifier: Modifier = Modifier) {
     Canvas(modifier.testTag("playfield")) {
-        val state = snapshot()
         val cell = size.width / Board.WIDTH
         drawRect(palette.wellBackground)
         drawGrid(cell, palette)
-        drawLockedCells(state.board, cell, palette)
-        state.active?.let { piece ->
-            val color = palette.pieces.getValue(piece.type)
-            piece.cells().forEach { (x, y) ->
-                if (y < Board.VISIBLE_HEIGHT) {
-                    val origin = cellOrigin(x, y, cell)
-                    drawBlock(origin.x, origin.y, cell, color)
-                }
-            }
+        visibleCells(snapshot(), cell, palette).forEach {
+            drawBlock(it.origin.x, it.origin.y, cell, it.color)
         }
         drawRect(
             color = palette.wellBorder,
             style = Stroke(width = 2.dp.toPx()),
         )
     }
+}
+
+/** One block to draw: its top-left screen position and its fill color. */
+internal data class CellDraw(val origin: Offset, val color: Color)
+
+/**
+ * Every block that belongs in the well for [snapshot], in draw order: locked cells first (row by
+ * row from the floor, left to right), then the active piece. Cells at `y >= VISIBLE_HEIGHT` are
+ * hidden and skipped.
+ */
+internal fun visibleCells(snapshot: GameSnapshot, cell: Float, palette: Palette): List<CellDraw> {
+    val draws = mutableListOf<CellDraw>()
+    for (y in 0 until Board.VISIBLE_HEIGHT) {
+        for (x in 0 until Board.WIDTH) {
+            val type = snapshot.board[x, y] ?: continue
+            draws += CellDraw(cellOrigin(x, y, cell), palette.pieces.getValue(type))
+        }
+    }
+    snapshot.active?.let { piece ->
+        val color = palette.pieces.getValue(piece.type)
+        piece.cells()
+            .filter { it.y < Board.VISIBLE_HEIGHT }
+            .forEach { draws += CellDraw(cellOrigin(it.x, it.y, cell), color) }
+    }
+    return draws
 }
 
 /** Screen position of the top-left corner of board cell `(x, y)`. Row 0 is at the floor. */
@@ -61,15 +79,5 @@ private fun DrawScope.drawGrid(cell: Float, palette: Palette) {
             end = Offset(size.width, j * cell),
             strokeWidth = 1f,
         )
-    }
-}
-
-private fun DrawScope.drawLockedCells(board: Board, cell: Float, palette: Palette) {
-    for (y in 0 until Board.VISIBLE_HEIGHT) {
-        for (x in 0 until Board.WIDTH) {
-            val type = board[x, y] ?: continue
-            val origin = cellOrigin(x, y, cell)
-            drawBlock(origin.x, origin.y, cell, palette.pieces.getValue(type))
-        }
     }
 }
