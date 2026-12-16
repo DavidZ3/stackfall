@@ -9,6 +9,14 @@ class BagRandomizer(seed: Long) {
     private val rng = Rng(seed)
     private val bag = ArrayDeque<PieceType>()
 
+    /** The pieces left in the current bag, in the order they will be returned. */
+    internal val remaining: List<PieceType>
+        get() = bag.toList()
+
+    /** The internal state of the underlying [Rng]. [restore] continues the same sequence from it. */
+    internal val rngState: Long
+        get() = rng.state
+
     /** Returns the next piece, refilling the bag with a freshly shuffled set of seven when empty. */
     fun next(): PieceType {
         if (bag.isEmpty()) refill()
@@ -24,5 +32,17 @@ class BagRandomizer(seed: Long) {
             list[j] = tmp
         }
         bag.addAll(list)
+    }
+
+    internal companion object {
+        /**
+         * Rebuilds a randomizer whose [rngState] and [remaining] match a saved one, so it returns the
+         * same pieces the saved one would have returned.
+         */
+        fun restore(rngState: Long, remaining: List<PieceType>): BagRandomizer {
+            val randomizer = BagRandomizer(rngState)
+            randomizer.bag.addAll(remaining)
+            return randomizer
+        }
     }
 }

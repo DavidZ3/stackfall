@@ -87,4 +87,19 @@ class Scoring(val startLevel: Int = 1) {
         const val COMBO_POINTS = 50
         const val LINES_PER_LEVEL = 10
     }
+
+    /** Restores the saved counters and combo state. Used by [Game.restore]. */
+    internal fun restore(
+        score: Long,
+        lines: Int,
+        level: Int,
+        combo: Int,
+        backToBackActive: Boolean,
+    ) {
+        this.score = score
+        this.lines = lines
+        this.level = level
+        this.combo = combo
+        this.backToBackActive = backToBackActive
+    }
 }

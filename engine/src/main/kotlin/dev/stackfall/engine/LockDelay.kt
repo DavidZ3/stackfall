@@ -48,4 +48,10 @@ class LockDelay(val delayMs: Int = 500, val maxResets: Int = 15) {
         timerMs += dtMs
         return timerMs >= delayMs
     }
+
+    /** Restores the saved timer and reset count. Used by [Game.restore]. */
+    internal fun restore(timerMs: Int, resets: Int) {
+        this.timerMs = timerMs
+        this.resets = resets
+    }
 }

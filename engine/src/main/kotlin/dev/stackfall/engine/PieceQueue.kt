@@ -6,11 +6,21 @@ package dev.stackfall.engine
  * @param randomizer source of pieces, consumed as the queue fills.
  * @param previewSize number of pieces visible in the preview.
  */
-class PieceQueue(private val randomizer: BagRandomizer, val previewSize: Int = 5) {
+class PieceQueue private constructor(
+    private val randomizer: BagRandomizer,
+    val previewSize: Int,
+    restoredPreview: List<PieceType>?,
+) {
     private val queue = ArrayDeque<PieceType>()
 
+    constructor(randomizer: BagRandomizer, previewSize: Int = 5) : this(randomizer, previewSize, null)
+
     init {
-        repeat(previewSize) { queue.addLast(randomizer.next()) }
+        if (restoredPreview == null) {
+            repeat(previewSize) { queue.addLast(randomizer.next()) }
+        } else {
+            queue.addAll(restoredPreview)
+        }
     }
 
     /** Read-only copy of the next [previewSize] pieces, soonest first. */
@@ -22,5 +32,14 @@ class PieceQueue(private val randomizer: BagRandomizer, val previewSize: Int = 5
         val piece = queue.removeFirst()
         queue.addLast(randomizer.next())
         return piece
+    }
+
+    internal companion object {
+        /**
+         * Rebuilds a queue showing exactly [preview], without pulling anything from [randomizer].
+         * The preview size is the size of [preview].
+         */
+        fun restore(randomizer: BagRandomizer, preview: List<PieceType>): PieceQueue =
+            PieceQueue(randomizer, preview.size, preview)
     }
 }

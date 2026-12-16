@@ -11,7 +11,8 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
     private var gameStatus = GameStatus.READY
     private var board = initialBoard
     private var active: ActivePiece? = null
-    private val queue = PieceQueue(BagRandomizer(config.seed), config.previewSize)
+    private var randomizer = BagRandomizer(config.seed)
+    private var queue = PieceQueue(randomizer, config.previewSize)
     private val holdSlot = HoldSlot()
     private val scoring = Scoring(config.startLevel)
     private val lockDelay = LockDelay(config.lockDelayMs, config.maxLockResets)
@@ -43,6 +44,37 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
             combo = scoring.combo,
             backToBack = scoring.backToBackActive,
             elapsedMs = elapsedMs,
+        )
+    }
+
+    /**
+     * Captures the complete state of a PLAYING or PAUSED game as plain data. Rebuild it with [restore].
+     *
+     * @throws IllegalStateException if the game is READY or GAME_OVER.
+     */
+    fun save(): SavedGame {
+        check(gameStatus == GameStatus.PLAYING || gameStatus == GameStatus.PAUSED) {
+            "save() requires PLAYING or PAUSED, was $gameStatus"
+        }
+        return SavedGame(
+            config = config,
+            boardText = board.toText(rows = Board.HEIGHT),
+            active = active,
+            hold = holdSlot.held,
+            holdAvailable = holdSlot.available,
+            preview = queue.preview,
+            bagRemaining = randomizer.remaining,
+            rngState = randomizer.rngState,
+            score = scoring.score,
+            lines = scoring.lines,
+            level = scoring.level,
+            combo = scoring.combo,
+            backToBack = scoring.backToBackActive,
+            elapsedMs = elapsedMs,
+            gravityAccumulator = gravityAccumulator,
+            lowestY = lowestY,
+            lockTimerMs = lockDelay.timerMs,
+            lockResets = lockDelay.resets,
         )
     }
 
@@ -248,4 +280,25 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
 
     /** The active piece. Only called while PLAYING, when a piece is always in play. */
     private fun piece(): ActivePiece = checkNotNull(active) { "no active piece" }
+
+    companion object {
+        /**
+         * Rebuilds a PAUSED game from [saved]. Soft drop and auto-shift start released, so nothing is held.
+         * Continuing from here gives the same snapshots and events as the game that was saved.
+         */
+        fun restore(saved: SavedGame): Game {
+            val game = Game(saved.config, Board.fromText(saved.boardText))
+            game.randomizer = BagRandomizer.restore(saved.rngState, saved.bagRemaining)
+            game.queue = PieceQueue.restore(game.randomizer, saved.preview)
+            game.holdSlot.restore(saved.hold, saved.holdAvailable)
+            game.scoring.restore(saved.score, saved.lines, saved.level, saved.combo, saved.backToBack)
+            game.lockDelay.restore(saved.lockTimerMs, saved.lockResets)
+            game.active = saved.active
+            game.gravityAccumulator = saved.gravityAccumulator
+            game.lowestY = saved.lowestY
+            game.elapsedMs = saved.elapsedMs
+            game.gameStatus = GameStatus.PAUSED
+            return game
+        }
+    }
 }
