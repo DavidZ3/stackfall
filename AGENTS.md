@@ -146,7 +146,7 @@ Rules:
 Run the issue's **Verify** commands and make sure they pass. At minimum:
 
 - Engine-only issues: `./gradlew :engine:test`
-- Anything touching `:app` or the build: `./gradlew test lint assembleDebug`
+- Anything touching `:app` or the build: `./gradlew test lint assembleDebug assembleDebugAndroidTest` (the last task compiles the instrumented tests, which the others skip)
 
 If you added or changed instrumented tests, run `./gradlew :app:connectedDebugAndroidTest --rerun-tasks`
 3 times in a row (one lock hold) and report all three results. One green run proves nothing about

@@ -32,7 +32,7 @@ jobs:
       - name: Build, test, lint
         run: |
           chmod +x gradlew
-          ./gradlew test lint assembleDebug --stacktrace
+          ./gradlew test lint assembleDebug assembleDebugAndroidTest --stacktrace
 
       - name: Upload debug APK (main only)
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'

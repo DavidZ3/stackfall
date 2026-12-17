@@ -61,7 +61,7 @@ For every test file in the change:
 
 ```bash
 ./gradlew :engine:test            # engine-only changes
-./gradlew test lint assembleDebug # anything touching :app or the build
+./gradlew test lint assembleDebug assembleDebugAndroidTest   # anything touching :app or the build
 ```
 
 When the PR adds or changes instrumented tests (`app/src/androidTest`), run
