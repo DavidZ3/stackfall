@@ -58,3 +58,28 @@ jobs:
           path: |
             **/build/reports/
             **/build/test-results/
+
+  release:
+    # Separate job so only this job holds contents: write. The build job keeps the read-only default
+    # and also runs PR code, so it must not get write access.
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: stackfall-debug-apk
+          path: apk
+
+      - name: Replace the rolling 'latest' prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp apk/app-debug.apk apk/stackfall.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest apk/stackfall.apk --prerelease --title "Latest build" \
+            --notes "Debug build of ${GITHUB_SHA:0:7}, $(date -u +%Y-%m-%d)" --target "$GITHUB_SHA"

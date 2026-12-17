@@ -110,10 +110,16 @@ Never commit the keystore or the passwords.
 
 ## Install on your phone
 
-Every CI run on `main` publishes the debug APK as the workflow artifact `stackfall-debug-apk`
-(kept for 30 days). To get the latest build:
+Every green CI run on `main` replaces the rolling prerelease `latest` on the
+[Releases page](https://github.com/DavidZ3/stackfall/releases/tag/latest), which holds the debug APK as `stackfall.apk`.
 
-1. Open the latest green CI run on `main` in the [Actions tab](https://github.com/DavidZ3/stackfall/actions/workflows/ci.yml?query=branch%3Amain) and download the `stackfall-debug-apk` artifact.
-2. Unzip it to get `app-debug.apk`.
-3. Install it with `adb install -r app-debug.apk`, or copy the file to the phone and open it there
-   (allow installs from unknown sources for your file manager or browser when asked).
+The easiest route is the phone itself:
+
+1. On the phone, open the Releases page above in the browser, signed in to GitHub (the repo is private), and tap **Latest build**.
+2. Tap `stackfall.apk`. The first time, Android asks you to allow installs from that browser or file manager; allow it.
+3. Install. If an older build signed with a different key is installed (the first install after #124), uninstall it first. This erases saved games once.
+
+Other routes:
+
+- Without a phone: open the latest green CI run on `main` in the [Actions tab](https://github.com/DavidZ3/stackfall/actions/workflows/ci.yml?query=branch%3Amain) (a GitHub login is needed) and download the `stackfall-debug-apk` artifact (kept for 30 days). Unzip it to get `app-debug.apk`.
+- With USB: `adb install -r stackfall.apk` (or `app-debug.apk` from the artifact), with adb on the PATH, USB debugging on, and the phone connected.
