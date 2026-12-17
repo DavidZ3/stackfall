@@ -30,6 +30,12 @@ sealed interface GameEvent {
     data class PieceLocked(val type: PieceType, val cells: List<Cell>) : GameEvent
 
     /**
+     * The piece just locked was a T-spin of [kind] (never [TSpinKind.NONE]) that cleared [lines] rows.
+     * Emitted right after [PieceLocked] and before [LinesCleared] (ENGINE.md section 16).
+     */
+    data class TSpin(val kind: TSpinKind, val lines: Int) : GameEvent
+
+    /**
      * Full rows were removed. [rows] are the heights (y, 0 at the floor) of the cleared rows, ascending,
      * before clearing. [points] include combo and back-to-back bonuses. [combo] is the combo counter after
      * this lock. [backToBack] is true when this clear itself earned the back-to-back bonus (a quad following

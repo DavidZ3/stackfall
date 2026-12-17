@@ -11,6 +11,8 @@ package dev.stackfall.engine
  * @property lowestY the lowest row the active piece has reached, for lock-delay resets.
  * @property lockTimerMs milliseconds the active piece has been grounded.
  * @property lockResets move or rotate resets used by the active piece.
+ * @property lastActionWasRotation true when the active piece's last successful action was a rotation (T-spins).
+ * @property lastKickIndex kick test index (0..4) of the active piece's last rotation (T-spins).
  */
 data class SavedGame(
     val config: GameConfig,
@@ -31,4 +33,6 @@ data class SavedGame(
     val lowestY: Int,
     val lockTimerMs: Int,
     val lockResets: Int,
+    val lastActionWasRotation: Boolean = false,
+    val lastKickIndex: Int = 0,
 )

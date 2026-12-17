@@ -20,6 +20,8 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
     private var softDropHeld = false
     private var gravityAccumulator = 0.0
     private var lowestY = 0
+    private var lastActionWasRotation = false
+    private var lastKickIndex = 0
     private var elapsedMs = 0L
     private val events = mutableListOf<GameEvent>()
 
@@ -75,6 +77,8 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
             lowestY = lowestY,
             lockTimerMs = lockDelay.timerMs,
             lockResets = lockDelay.resets,
+            lastActionWasRotation = lastActionWasRotation,
+            lastKickIndex = lastKickIndex,
         )
     }
 
@@ -147,8 +151,10 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
     private fun rotateActive(clockwise: Boolean) {
         val piece = piece()
         val wasGrounded = board.isGrounded(piece)
-        val rotated = Rotator.rotate(board, piece, clockwise) ?: return
+        val (rotated, kickIndex) = Rotator.rotateWithKick(board, piece, clockwise) ?: return
         active = rotated
+        lastActionWasRotation = true
+        lastKickIndex = kickIndex
         lockDelay.onSuccessfulMoveOrRotate(wasGrounded)
         events += GameEvent.Rotated
         onRowReached(rotated.y)
@@ -159,6 +165,7 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
         val piece = piece()
         val distance = board.dropDistance(piece)
         active = piece.moved(0, -distance)
+        if (distance > 0) lastActionWasRotation = false
         scoring.onHardDrop(distance)
         events += GameEvent.HardDropped(distance)
         lockActive()
@@ -199,6 +206,7 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
             }
             val moved = piece.moved(0, -1)
             active = moved
+            lastActionWasRotation = false
             gravityAccumulator -= interval
             if (softDropHeld) scoring.onSoftDropRow()
             onRowReached(moved.y)
@@ -212,6 +220,7 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
         val moved = piece.moved(dx, 0)
         if (!board.canPlace(moved)) return false
         active = moved
+        lastActionWasRotation = false
         lockDelay.onSuccessfulMoveOrRotate(wasGrounded)
         events += GameEvent.Moved
         return true
@@ -233,6 +242,7 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
         }
         if (!moved) return
         active = current
+        lastActionWasRotation = false
         lockDelay.onSuccessfulMoveOrRotate(wasGrounded)
         events += GameEvent.Moved
     }
@@ -240,6 +250,7 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
     /** Locks the active piece, clears full rows, scores, and spawns the next piece (ENGINE.md 14.4). */
     private fun lockActive() {
         val piece = piece()
+        val tSpin = TSpinDetector.detect(board, piece, lastActionWasRotation, lastKickIndex)
         board = board.lock(piece)
         events += GameEvent.PieceLocked(piece.type, piece.cells())
         if (Spawner.isLockOut(piece.cells())) {
@@ -247,8 +258,9 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
             return
         }
         val rows = board.fullRows()
+        if (tSpin != TSpinKind.NONE) events += GameEvent.TSpin(tSpin, rows.size)
         if (rows.isNotEmpty()) board = board.clearRows(rows)
-        val lockScore = scoring.onLock(rows.size)
+        val lockScore = scoring.onLock(rows.size, tSpin)
         if (rows.isNotEmpty()) {
             events += GameEvent.LinesCleared(rows, lockScore.points, lockScore.combo, lockScore.backToBack)
         }
@@ -267,6 +279,8 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
         }
         active = piece
         lowestY = piece.y
+        lastActionWasRotation = false
+        lastKickIndex = 0
         gravityAccumulator = 0.0
         lockDelay.onNewPiece()
         events += GameEvent.Spawned(type)
@@ -296,6 +310,8 @@ class Game(val config: GameConfig, initialBoard: Board = Board.empty()) {
             game.active = saved.active
             game.gravityAccumulator = saved.gravityAccumulator
             game.lowestY = saved.lowestY
+            game.lastActionWasRotation = saved.lastActionWasRotation
+            game.lastKickIndex = saved.lastKickIndex
             game.elapsedMs = saved.elapsedMs
             game.gameStatus = GameStatus.PAUSED
             return game
