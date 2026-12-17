@@ -72,6 +72,57 @@ class RotatorTest {
     }
 
     @Test
+    fun rotateWithKickReportsTheKickTestIndexOfEachReferenceScenario() {
+        val empty = Board.empty()
+        assertEquals(
+            ActivePiece(PieceType.T, Rotation.RIGHT, 3, 17) to 0,
+            Rotator.rotateWithKick(empty, ActivePiece(PieceType.T, Rotation.SPAWN, 3, 17), clockwise = true),
+        )
+        assertEquals(
+            ActivePiece(PieceType.I, Rotation.SPAWN, 0, 5) to 1,
+            Rotator.rotateWithKick(empty, ActivePiece(PieceType.I, Rotation.LEFT, -1, 5), clockwise = true),
+        )
+        assertEquals(
+            ActivePiece(PieceType.T, Rotation.SPAWN, 7, 5) to 1,
+            Rotator.rotateWithKick(empty, ActivePiece(PieceType.T, Rotation.LEFT, 8, 5), clockwise = true),
+        )
+        assertEquals(
+            ActivePiece(PieceType.T, Rotation.RIGHT, 2, 0) to 2,
+            Rotator.rotateWithKick(empty, ActivePiece(PieceType.T, Rotation.SPAWN, 3, -1), clockwise = true),
+        )
+        assertEquals(
+            ActivePiece(PieceType.J, Rotation.SPAWN, 2, 4) to 3,
+            Rotator.rotateWithKick(boardK, ActivePiece(PieceType.J, Rotation.LEFT, 2, 2), clockwise = true),
+        )
+        assertEquals(
+            ActivePiece(PieceType.Z, Rotation.REVERSE, 2, 3) to 4,
+            Rotator.rotateWithKick(boardK, ActivePiece(PieceType.Z, Rotation.RIGHT, 1, 1), clockwise = true),
+        )
+    }
+
+    @Test
+    fun rotateWithKickReturnsNullForOAndForBlockedRotations() {
+        assertNull(Rotator.rotateWithKick(Board.empty(), ActivePiece(PieceType.O, Rotation.SPAWN, 4, 18), true))
+        val piece = ActivePiece(PieceType.T, Rotation.SPAWN, 3, -1)
+        val filled = (0..5).flatMap { y -> (0..9).map { x -> Cell(x, y) } } - piece.cells().toSet()
+        val board = Board.fromCells(
+            List(Board.WIDTH * Board.HEIGHT) { i ->
+                if (Cell(i % Board.WIDTH, i / Board.WIDTH) in filled) PieceType.I else null
+            },
+        )
+        assertNull(Rotator.rotateWithKick(board, piece, clockwise = true))
+    }
+
+    @Test
+    fun rotateReturnsThePieceOfRotateWithKick() {
+        val piece = ActivePiece(PieceType.Z, Rotation.RIGHT, 1, 1)
+        assertEquals(
+            Rotator.rotateWithKick(boardK, piece, clockwise = true)?.first,
+            Rotator.rotate(boardK, piece, clockwise = true),
+        )
+    }
+
+    @Test
     fun everyOneStepTransitionExistsInBothTables() {
         for (from in Rotation.entries) {
             for (to in listOf(from.cw(), from.ccw())) {

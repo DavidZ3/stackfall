@@ -35,13 +35,22 @@ object Rotator {
      * Returns [piece] rotated one step (clockwise when [clockwise] is true) with the first kick
      * offset that fits [board], or `null` if no offset fits or the piece is an O.
      */
-    fun rotate(board: Board, piece: ActivePiece, clockwise: Boolean): ActivePiece? {
+    fun rotate(board: Board, piece: ActivePiece, clockwise: Boolean): ActivePiece? =
+        rotateWithKick(board, piece, clockwise)?.first
+
+    /**
+     * Like [rotate], but also returns the index (0..4) of the kick test that fit, where 0 is the
+     * plain rotation without a kick. Returns `null` if no offset fits or the piece is an O.
+     */
+    fun rotateWithKick(board: Board, piece: ActivePiece, clockwise: Boolean): Pair<ActivePiece, Int>? {
         if (piece.type == PieceType.O) return null
         val to = if (clockwise) piece.rotation.cw() else piece.rotation.ccw()
         val table = if (piece.type == PieceType.I) kicksI else kicksJlstz
         val offsets = table.getValue(piece.rotation to to)
-        return offsets
-            .map { piece.withRotation(to, it.x, it.y) }
-            .firstOrNull { board.canPlace(it) }
+        offsets.forEachIndexed { index, offset ->
+            val candidate = piece.withRotation(to, offset.x, offset.y)
+            if (board.canPlace(candidate)) return candidate to index
+        }
+        return null
     }
 }

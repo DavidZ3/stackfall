@@ -606,7 +606,77 @@ the randomizer and queue).
 - Contract: for any game in PLAYING or PAUSED with nothing held, `restore(save())` has an equal
   `snapshot()`, and after `resume()` both games return identical `tick` results for any inputs.
 
-## 16. Not in v1
+## 16. T-spins
 
-T-spin detection, other game modes and replays are separate issues and are not part of the
-core engine described above.
+Files: `Rotator.kt`, `TSpin.kt`, `Scoring.kt`, `GameEvent.kt`, `Game.kt`, `SavedGame.kt`.
+
+```kotlin
+// Rotator
+fun rotateWithKick(board: Board, piece: ActivePiece, clockwise: Boolean): Pair<ActivePiece, Int>?  // piece and kick test index 0..4
+// rotate(...) returns rotateWithKick(...)?.first
+
+enum class TSpinKind { NONE, MINI, FULL }
+object TSpinDetector { fun detect(board: Board, piece: ActivePiece, lastActionWasRotation: Boolean, lastKickIndex: Int): TSpinKind }
+// Scoring
+fun onLock(linesCleared: Int, tSpin: TSpinKind = TSpinKind.NONE): LockScore
+// GameEvent
+data class TSpin(val kind: TSpinKind, val lines: Int) : GameEvent
+```
+
+### 16.1 Detection
+
+`detect` takes the board **before** the piece is locked. It returns `NONE` unless the piece is a T
+and `lastActionWasRotation` is true.
+
+- Corners: the four cells diagonal to the T's center `(x + 1, y + 1)`: `A = (x, y + 2)`,
+  `B = (x + 2, y + 2)`, `C = (x, y)`, `D = (x + 2, y)`. A corner counts as filled if it is outside
+  the board or occupied.
+- Front corners depend on the rotation the T locked in: SPAWN: A, B. RIGHT: B, D. REVERSE: C, D.
+  LEFT: A, C.
+- Fewer than 3 filled corners: `NONE`. At least 3: `FULL` if both front corners are filled or
+  `lastKickIndex == 4`, otherwise `MINI`.
+
+### 16.2 What counts as the last action
+
+`Game` keeps `lastActionWasRotation` and `lastKickIndex` for the active piece.
+
+- A successful rotation sets `lastActionWasRotation = true` and `lastKickIndex` to the kick test
+  that fit (0 to 4).
+- Anything that changes the piece's position clears `lastActionWasRotation`: a successful move
+  (single step or slide to the wall), any row of gravity or soft drop, and a hard drop with
+  distance greater than 0. A move that is blocked, a hard drop with distance 0, soft drop being
+  pressed or released, and the lock timer running do not change it.
+- A new piece (spawn or hold) starts with `lastActionWasRotation = false`.
+- Both fields are part of `SavedGame` (`lastActionWasRotation`, `lastKickIndex`, defaulting to
+  `false` and `0`).
+
+### 16.3 Scoring
+
+`Scoring.onLock(linesCleared, tSpin)`. For a T-spin the base below (times the level before the lock)
+replaces the normal line-clear base. Combo points are added exactly as in section 12.
+
+| Lines | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| FULL | 400 | 800 | 1200 | 1600 |
+| MINI | 100 | 200 | 400 | not possible |
+
+- Back-to-back: a T-spin that clears at least one line counts like a 4-line clear for the chain: it
+  gets x3/2 on its base when the chain is active (`LockScore.backToBack` true), and it leaves the
+  chain active. A T-spin with 0 lines scores its base (no x3/2) and does not touch the chain.
+  A non-T-spin clear of 1 to 3 lines still breaks the chain.
+- The combo counter is unchanged by T-spins: 0 lines resets it to -1, 1 or more lines increments it.
+- A 0-line T-spin scores points but there is no `LinesCleared` event.
+- `onLock` throws `IllegalArgumentException` for a FULL T-spin with 4 lines or a MINI with 3 or more
+  (a T cannot clear that many).
+
+### 16.4 Game
+
+In `lockActive()`, `TSpinDetector.detect` runs with the board before the lock. After `PieceLocked`
+(and not on a lock-out, which ends the game before scoring), if the kind is not `NONE` the game emits
+`TSpin(kind, rows.size)`, then the usual `LinesCleared` and `LevelUp`. Points from a T-spin are in
+`LinesCleared.points` when lines were cleared and only in the score otherwise.
+
+## 17. Not in v1
+
+Other game modes and replays are separate issues and are not part of the core engine described
+above.

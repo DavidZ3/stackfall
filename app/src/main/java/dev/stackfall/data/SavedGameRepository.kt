@@ -45,6 +45,8 @@ internal data class SavedGameDto(
     val lowestY: Int,
     val lockTimerMs: Int,
     val lockResets: Int,
+    val lastActionWasRotation: Boolean = false,
+    val lastKickIndex: Int = 0,
 ) {
     /** Mirror of [GameConfig]. */
     @Serializable
@@ -98,6 +100,8 @@ internal fun SavedGame.toDto(): SavedGameDto = SavedGameDto(
     lowestY = lowestY,
     lockTimerMs = lockTimerMs,
     lockResets = lockResets,
+    lastActionWasRotation = lastActionWasRotation,
+    lastKickIndex = lastKickIndex,
 )
 
 /**
@@ -133,6 +137,8 @@ internal fun SavedGameDto.toSavedGame(): SavedGame = SavedGame(
     lowestY = lowestY,
     lockTimerMs = lockTimerMs,
     lockResets = lockResets,
+    lastActionWasRotation = lastActionWasRotation,
+    lastKickIndex = lastKickIndex,
 )
 
 /**

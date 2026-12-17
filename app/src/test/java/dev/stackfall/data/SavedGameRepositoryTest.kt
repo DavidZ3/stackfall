@@ -16,6 +16,7 @@ import dev.stackfall.engine.Input
 import dev.stackfall.engine.PieceType
 import dev.stackfall.engine.Rotation
 import dev.stackfall.engine.SavedGame
+import dev.stackfall.engine.TSpinKind
 import java.io.File
 import java.io.IOException
 import kotlin.test.Test
@@ -104,6 +105,8 @@ class SavedGameRepositoryTest {
             lowestY = 6,
             lockTimerMs = 250,
             lockResets = 1,
+            lastActionWasRotation = true,
+            lastKickIndex = 3,
         )
     }
 
@@ -159,6 +162,35 @@ class SavedGameRepositoryTest {
         assertNotNull(saved.hold)
         assertNotNull(saved.active)
         assertEquals(saved, decodeSavedGame(encode(saved)))
+    }
+
+    @Test
+    fun savedAfterARotationThenDecodedLocksWithTheSameTSpinAsTheOriginal() {
+        val seed = (1L..500L).first { Game(GameConfig(seed = it)).start().snapshot.active?.type == PieceType.T }
+        val board = Board.fromText("...#......\n..........\n...#.#....")
+        val original = Game(GameConfig(seed = seed), board)
+        original.start()
+        original.tick(0, listOf(Input.RotateCw))
+        original.tick(900, listOf(Input.SoftDropPressed))
+        original.tick(0, listOf(Input.SoftDropReleased, Input.RotateCcw, Input.RotateCw))
+        original.pause()
+        val saved = original.save()
+        assertTrue(saved.lastActionWasRotation)
+        val restored = Game.restore(assertNotNull(decodeSavedGame(encode(saved))))
+        original.resume()
+        restored.resume()
+
+        val expected = original.tick(0, listOf(Input.HardDrop))
+        val actual = restored.tick(0, listOf(Input.HardDrop))
+
+        assertEquals(listOf(GameEvent.TSpin(TSpinKind.MINI, 0)), expected.events.filterIsInstance<GameEvent.TSpin>())
+        assertEquals(expected, actual)
+    }
+
+    @Test
+    fun savedGameWithoutTSpinKeysStillDecodes() {
+        val text = encode(richSaved().copy(lastActionWasRotation = false, lastKickIndex = 0))
+        assertEquals(richSaved().copy(lastActionWasRotation = false, lastKickIndex = 0), decodeSavedGame(text))
     }
 
     @Test
