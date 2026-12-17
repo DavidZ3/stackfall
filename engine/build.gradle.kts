@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.pitest)
 }
 
 java {
@@ -20,4 +21,14 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+pitest {
+    pitestVersion.set(libs.versions.pitest)
+    junit5PluginVersion.set(libs.versions.pitestJunit5)
+    targetClasses.set(setOf("dev.stackfall.engine.*"))
+    threads.set(8)
+    outputFormats.set(setOf("HTML", "XML"))
+    timestampedReports.set(false)
+    mutators.set(setOf("DEFAULTS"))
 }
