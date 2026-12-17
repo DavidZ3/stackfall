@@ -2,13 +2,17 @@ package dev.stackfall.game
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -117,14 +121,73 @@ class GameGesturesModifierTest {
         assertEquals(rightMoves(count = 3), recorded)
     }
 
-    private fun setHost(width: Dp) {
-        composeRule.setContent {
+    @Test
+    fun dragUsesDensityForSlopAtDensity1() {
+        setHost(width = HOST_WIDTH, density = 1f)
+        composeRule.runOnIdle { cellWidth.floatValue = SLOP_CELL_PX }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        composeRule.onNodeWithTag(HOST_TAG).performTouchInput { dragRight(px = SLOP_DRAG_PX, durationMs = SLOW_DRAG_MS) }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        // 13 px is past the 12 dp slop at density 1, so the axis locks and one cell step is taken.
+        assertEquals(rightMoves(count = 1), recorded)
+    }
+
+    @Test
+    fun dragUsesDensityForSlopAtDensity3() {
+        setHost(width = HOST_WIDTH, density = 3f)
+        composeRule.runOnIdle { cellWidth.floatValue = SLOP_CELL_PX }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        composeRule.onNodeWithTag(HOST_TAG).performTouchInput { dragRight(px = SLOP_DRAG_PX, durationMs = SLOW_DRAG_MS) }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        // The same 13 px is short of the 36 px slop at density 3, so the drag never commits.
+        assertEquals(emptyList<Input>(), recorded)
+    }
+
+    @Test
+    fun flickUsesDensityForVelocityAtDensity1() {
+        setHost(width = HOST_WIDTH, density = 1f)
+        composeRule.runOnIdle { cellWidth.floatValue = CELL_PX }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        composeRule.onNodeWithTag(HOST_TAG).performTouchInput { dragDown(px = FLICK_DRAG_PX, durationMs = FLICK_MS) }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        // 100 px is 100 dp at density 1: past the 48 dp distance and the 1500 dp/s velocity (2000 dp/s).
+        assertEquals(listOf(Input.SoftDropPressed, Input.SoftDropReleased, Input.HardDrop), recorded)
+    }
+
+    @Test
+    fun flickUsesDensityForVelocityAtDensity3() {
+        setHost(width = HOST_WIDTH, density = 3f)
+        composeRule.runOnIdle { cellWidth.floatValue = CELL_PX }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        composeRule.onNodeWithTag(HOST_TAG).performTouchInput { dragDown(px = FLICK_DRAG_PX, durationMs = FLICK_MS) }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        // The same 100 px is 33 dp at density 3: short of the 48 dp distance, so no hard drop.
+        assertEquals(listOf(Input.SoftDropPressed, Input.SoftDropReleased), recorded)
+    }
+
+    private fun setHost(width: Dp, density: Float? = null) {
+        val host: @Composable () -> Unit = {
             Box(
                 Modifier
                     .testTag(HOST_TAG)
                     .size(width = width, height = HOST_HEIGHT)
                     .gameGestures(cellWidth.floatValue) { recorded += it },
             )
+        }
+        composeRule.setContent {
+            if (density == null) {
+                host()
+            } else {
+                CompositionLocalProvider(LocalDensity provides Density(density)) { host() }
+            }
         }
         composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
     }
@@ -138,9 +201,26 @@ class GameGesturesModifierTest {
         up()
     }
 
+    private fun androidx.compose.ui.test.TouchInjectionScope.dragRight(px: Float, durationMs: Long) {
+        down(center)
+        moveTo(center + Offset(px, 0f), delayMillis = durationMs)
+        up()
+    }
+
+    private fun androidx.compose.ui.test.TouchInjectionScope.dragDown(px: Float, durationMs: Long) {
+        down(center)
+        moveTo(center + Offset(0f, px), delayMillis = durationMs)
+        up()
+    }
+
     private companion object {
         const val HOST_TAG = "gestureHost"
         const val CELL_PX = 50f
+        const val SLOP_CELL_PX = 10f
+        const val SLOP_DRAG_PX = 13f
+        const val SLOW_DRAG_MS = 400L
+        const val FLICK_DRAG_PX = 100f
+        const val FLICK_MS = 50L
         const val INPUT_SETTLE_MS = 100L
         val HOST_WIDTH: Dp = 300.dp
         val NARROW_WIDTH: Dp = 2.dp
