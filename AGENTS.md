@@ -45,7 +45,9 @@ You are implementing one GitHub issue in this repo. Follow these steps exactly.
    ```
    Create `local.properties` in the worktree (section 2). Do all work there. When your PR is
    open, leave the worktree in place (the owner removes it after merging).
-2. Never change which branch `C:\dev\stackfall` itself has checked out.
+2. Never change which branch `C:\dev\stackfall` itself has checked out, and never run `git pull`
+   or `git merge` there. All worktrees share one repository, so a fetch you run can leave refs in
+   `FETCH_HEAD` that a later plain `git pull` in the main checkout would merge into main.
 3. Touch only the files the issue lists under **Files**. If you truly need another file,
    say why in the pull request.
 4. Write the tests the issue lists. Where an issue gives exact expected values, use exactly
