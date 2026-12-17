@@ -126,6 +126,62 @@ class SettingsTest {
     }
 
     @Test
+    fun lowercaseControlSchemeFallsBackToGestures() {
+        assertEquals(
+            ControlScheme.GESTURES,
+            preferencesOf(controlScheme to "buttons").toGameSettings().controlScheme,
+        )
+    }
+
+    @Test
+    fun stringUnderDasMsGivesDefaultWhileOtherFieldsStillRead() {
+        val settings = preferencesOf(
+            stringPreferencesKey("das_ms") to "120",
+            arrMs to 30,
+            sound to false,
+            controlScheme to "BUTTONS",
+        ).toGameSettings()
+        assertEquals(
+            GameSettings(controlScheme = ControlScheme.BUTTONS, arrMs = 30, sound = false),
+            settings,
+        )
+    }
+
+    @Test
+    fun intUnderHapticsGivesDefaultWhileOtherFieldsStillRead() {
+        val settings = preferencesOf(
+            intPreferencesKey("haptics") to 0,
+            dasMs to 120,
+            theme to "PAPER",
+        ).toGameSettings()
+        assertEquals(GameSettings(dasMs = 120, theme = ThemeChoice.PAPER), settings)
+    }
+
+    @Test
+    fun intUnderControlSchemeGivesDefaultWhileOtherFieldsStillRead() {
+        val settings = preferencesOf(
+            intPreferencesKey("control_scheme") to 1,
+            arrMs to 30,
+            ghost to false,
+        ).toGameSettings()
+        assertEquals(GameSettings(arrMs = 30, ghost = false), settings)
+    }
+
+    @Test
+    fun wrongTypedValueUnderEveryKeyGivesAllDefaults() {
+        val settings = preferencesOf(
+            intPreferencesKey("control_scheme") to 1,
+            stringPreferencesKey("das_ms") to "120",
+            stringPreferencesKey("arr_ms") to "30",
+            intPreferencesKey("haptics") to 0,
+            intPreferencesKey("sound") to 0,
+            intPreferencesKey("ghost") to 0,
+            intPreferencesKey("theme") to 1,
+        ).toGameSettings()
+        assertEquals(GameSettings(), settings)
+    }
+
+    @Test
     fun missingKeysGiveDefaultsWhilePresentKeysAreRead() {
         val settings = preferencesOf(dasMs to 120).toGameSettings()
         assertEquals(GameSettings(dasMs = 120), settings)

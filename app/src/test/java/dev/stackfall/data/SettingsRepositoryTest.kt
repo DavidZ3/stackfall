@@ -7,10 +7,13 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -92,6 +95,25 @@ class SettingsRepositoryTest {
 
         repository.setArrMs(500)
         assertEquals(100, store.data.first()[intPreferencesKey("arr_ms")])
+    }
+
+    @Test
+    fun unreadableFileEmitsDefaultSettingsInsteadOfThrowing() = runTest {
+        File(tempFolder.root, "test.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03))
+        val repository = SettingsRepository(newStore())
+        assertEquals(GameSettings(), repository.settings.first())
+    }
+
+    @Test
+    fun failureThatIsNotIOExceptionIsNotSwallowed() = runTest {
+        val failingStore = object : DataStore<Preferences> {
+            override val data: Flow<Preferences> = flow { throw IllegalStateException("boom") }
+
+            override suspend fun updateData(
+                transform: suspend (t: Preferences) -> Preferences,
+            ): Preferences = throw UnsupportedOperationException("not used")
+        }
+        assertFailsWith<IllegalStateException> { SettingsRepository(failingStore).settings.first() }
     }
 
     @Test

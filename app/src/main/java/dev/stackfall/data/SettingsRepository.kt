@@ -4,9 +4,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 private val CONTROL_SCHEME_KEY = stringPreferencesKey("control_scheme")
@@ -28,8 +31,15 @@ private val ARR_MS_RANGE = 0..100
  */
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
-    /** The current settings. Emits again whenever any setting changes. */
-    val settings: Flow<GameSettings> = dataStore.data.map { it.toGameSettings() }
+    /**
+     * The current settings. Emits again whenever any setting changes. A file that cannot be read
+     * (an [IOException]) emits the default settings instead of failing the flow.
+     */
+    val settings: Flow<GameSettings> = dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { it.toGameSettings() }
 
     suspend fun setControlScheme(value: ControlScheme) {
         dataStore.edit { it[CONTROL_SCHEME_KEY] = value.name }
@@ -61,19 +71,36 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 }
 
 /**
- * Builds [GameSettings] from stored preferences. Missing keys give the defaults, numeric values
- * are clamped to their range, and unknown enum names fall back to the default.
+ * Builds [GameSettings] from stored preferences. Each key is read on its own: a missing key, a
+ * value of the wrong type, or an unknown enum name gives that key's default, numeric values are
+ * clamped to their range, and the other keys are unaffected.
  */
 internal fun Preferences.toGameSettings(): GameSettings {
     val defaults = GameSettings()
     return GameSettings(
-        controlScheme = ControlScheme.entries.firstOrNull { it.name == this[CONTROL_SCHEME_KEY] }
-            ?: defaults.controlScheme,
-        dasMs = (this[DAS_MS_KEY] ?: defaults.dasMs).coerceIn(DAS_MS_RANGE),
-        arrMs = (this[ARR_MS_KEY] ?: defaults.arrMs).coerceIn(ARR_MS_RANGE),
-        haptics = this[HAPTICS_KEY] ?: defaults.haptics,
-        sound = this[SOUND_KEY] ?: defaults.sound,
-        ghost = this[GHOST_KEY] ?: defaults.ghost,
-        theme = ThemeChoice.entries.firstOrNull { it.name == this[THEME_KEY] } ?: defaults.theme,
+        controlScheme = enumOr(CONTROL_SCHEME_KEY, defaults.controlScheme),
+        dasMs = intOr(DAS_MS_KEY, defaults.dasMs).coerceIn(DAS_MS_RANGE),
+        arrMs = intOr(ARR_MS_KEY, defaults.arrMs).coerceIn(ARR_MS_RANGE),
+        haptics = booleanOr(HAPTICS_KEY, defaults.haptics),
+        sound = booleanOr(SOUND_KEY, defaults.sound),
+        ghost = booleanOr(GHOST_KEY, defaults.ghost),
+        theme = enumOr(THEME_KEY, defaults.theme),
     )
+}
+
+/** The value stored under [key] if it is an Int, otherwise [default]. */
+private fun Preferences.intOr(key: Preferences.Key<Int>, default: Int): Int =
+    asMap()[key] as? Int ?: default
+
+/** The value stored under [key] if it is a Boolean, otherwise [default]. */
+private fun Preferences.booleanOr(key: Preferences.Key<Boolean>, default: Boolean): Boolean =
+    asMap()[key] as? Boolean ?: default
+
+/** The constant of [E] whose name is stored under [key], otherwise [default] (case-sensitive). */
+private inline fun <reified E : Enum<E>> Preferences.enumOr(
+    key: Preferences.Key<String>,
+    default: E,
+): E {
+    val stored = asMap()[key] as? String
+    return enumValues<E>().firstOrNull { it.name == stored } ?: default
 }
