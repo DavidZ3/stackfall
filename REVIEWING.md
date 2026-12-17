@@ -119,3 +119,9 @@ Never push, never merge, never edit the PR branch.
 When asked to review an area of `main` instead of a PR, do sections 2 to 4 against `main`
 for the listed files, and write the same findings and mutation table to the file path you were
 given instead of a PR comment. Each finding must be concrete enough to become an issue on its own.
+
+## 7. Mutation run for engine PRs
+
+For PRs that change `:engine`, also run `./gradlew :engine:pitest` and `tools/pit_summary.sh`
+(see [docs/MUTATION.md](docs/MUTATION.md)). Compare with `main`: the PR must not add surviving
+mutants in the lines it changed. A new survivor is a finding unless you can say why it is equivalent.
