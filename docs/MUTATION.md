@@ -27,37 +27,43 @@ those inlined bodies are reported with line numbers copied from the stdlib, whic
 the file (for example `Collision.kt:26`, but the file has 24 lines). The tables below name the
 inlined function in that case.
 
-## Baseline (main at 42803d3)
+## Baseline (measured at 14d182c plus the #135 engine tests)
+
+Measured on the tree of PR #147's review-round-1 commit: parent 14d182c (main) plus the `#135` test
+files (`GameConfigTest`, `GameHoldTest`, `GameGravityHighLevelTest`, `GameInputTest`). Production
+code is main's, unchanged.
 
 | Metric | Value |
 |---|---|
 | Mutations generated | 423 |
-| Killed | 389 |
+| Killed | 403 |
 | Timed out (counted as detected) | 2 |
-| Survived | 16 |
-| No coverage | 16 |
-| **Mutation score** | **391/423 = 92.4%** |
-| Test strength (detected / covered) | 96% |
-| Line coverage of mutated classes | 100% |
-| Run time | 42 s for `./gradlew :engine:pitest` with a warm daemon (PIT itself about 38 s); 2 min 13 s on the first run (cold daemon, compile, downloads) |
+| Survived | 15 |
+| No coverage | 3 |
+| **Mutation score** | **405/423 = 95.7%** |
+| Test strength (detected / covered) | 96% (405/420) |
+| Line coverage of mutated classes | 100% (587/587) |
+| Run time | 3 min 2 s for `./gradlew :engine:pitest` on this machine (includes compile and the PIT run) |
 
-Survivors: 32 (17 equivalent, 15 gap). "Equivalent" means no test could fail, with the reason.
-"Gap" means a test is missing. When in doubt a mutant is marked "gap".
+Survivors: 18 non-killed mutants (15 survived, 3 no coverage): 17 equivalent, 1 gap.
+"Equivalent" means no test could fail, with the reason. "Gap" means a test is missing. When in
+doubt a mutant is marked "gap".
 
-Note on the numbers: PIT's console line "Killed 391 (92%)" counts timed-out mutants as killed.
-This document reports them separately: 389 killed plus 2 timed out is the same 391 detected
-mutations (391/423 = 92.4%). The XML and `tools/pit_summary.sh` use the same split.
+Note on the numbers: PIT's console line counts timed-out mutants as killed. This document reports
+them separately: 403 killed plus 2 timed out is the same 405 detected mutations (405/423 = 95.7%).
+The XML and `tools/pit_summary.sh` use the same split.
 
-## Surviving mutants on main
+Previous baseline, main at 42803d3 (before #135): 391/423 = 92.4%, 16 survived, 16 no coverage.
+The #135 tests closed the 13 gaps that were listed for AutoShift, GameEvent, LockDelay and Scoring
+in that baseline.
+
+## Surviving mutants
 
 ### AutoShift.kt
 
 | Line | Mutant | Verdict | Reason / missing test |
 |---|---|---|---|
-| 24 | `getDasMs` returns 0 (no coverage) | gap | No test reads `dasMs` back through the property. |
-| 24 | `getArrMs` returns 0 (no coverage) | gap | No test reads `arrMs` back through the property. |
 | 72 | `elapsedMs == dasMs` check removed in `step` | equivalent | When `elapsedMs == dasMs` the next line computes `(0) % arrMs == 0`, which is true, so it returns the same `Shift`. |
-| 84 | `opposite` always returns LEFT | gap | No test presses RIGHT, then LEFT, then releases LEFT and expects RIGHT to become active (hand-over to the still held opposite direction). |
 
 ### Board.kt
 
@@ -83,18 +89,6 @@ mutations (391/423 = 92.4%). The XML and `tools/pit_summary.sh` use the same spl
 | 217 | `tryMove` returns false instead of true | equivalent | Same: return value is never read. |
 | 282 | `piece()`: `checkNotNull` check removed | equivalent | `piece()` is only called while PLAYING, when `active` is never null (invariant, see its KDoc). The guard is unreachable. |
 
-### GameEvent.kt (all NO_COVERAGE: no test reads these properties directly, tests compare whole events with `==`)
-
-| Line | Mutant | Verdict | Reason / missing test |
-|---|---|---|---|
-| 24 | `HardDropped.getRows` returns 0 | gap | Assert `rows` through the property. |
-| 30 | `PieceLocked.getCells` returns empty list | gap | Assert `cells` through the property. |
-| 38 | `LinesCleared.getRows` returns empty list | gap | Assert `rows` through the property. |
-| 38 | `LinesCleared.getPoints` returns 0 | gap | Assert `points` through the property. |
-| 38 | `LinesCleared.getCombo` returns 0 | gap | Assert `combo` through the property. |
-| 38 | `LinesCleared.getBackToBack` returns true / false (2 mutants) | gap | Assert `backToBack` true and false through the property. |
-| 41 | `LevelUp.getLevel` returns 0 | gap | Assert `level` through the property. |
-
 ### LineClear.kt
 
 | Line | Mutant | Verdict | Reason / missing test |
@@ -102,24 +96,11 @@ mutations (391/423 = 92.4%). The XML and `tools/pit_summary.sh` use the same spl
 | 31 (x2, one with no coverage) | `fullRows`: inlined `all` fast path disabled | equivalent | The receiver is an `IntRange`, which is not a `Collection`, so the fast path never runs. |
 | 40 (x2, one with no coverage) | `clearRows`: inlined `forEachIndexed` Int overflow guard removed | equivalent | Only matters if the index overflows Int, impossible for 40 rows. |
 
-### LockDelay.kt
-
-| Line | Mutant | Verdict | Reason / missing test |
-|---|---|---|---|
-| 7 | `getDelayMs` returns 0 (no coverage) | gap | No test reads `delayMs` through the property. |
-| 7 | `getMaxResets` returns 0 (no coverage) | gap | No test reads `maxResets` through the property. |
-
 ### PieceQueue.kt
 
 | Line | Mutant | Verdict | Reason / missing test |
 |---|---|---|---|
 | 44 | `restore`: `require(preview.isNotEmpty())` removed | gap (low value) | Equivalent by exception type only (message differs): an empty preview then reaches the constructor, whose `require(previewSize > 0)` throws the same exception type. A test asserting the message would kill it. |
-
-### Scoring.kt
-
-| Line | Mutant | Verdict | Reason / missing test |
-|---|---|---|---|
-| 27 | `getStartLevel` returns 0 (no coverage) | gap | No test reads `startLevel` through the property. |
 
 ### Spawner.kt
 
@@ -127,11 +108,13 @@ mutations (391/423 = 92.4%). The XML and `tools/pit_summary.sh` use the same spl
 |---|---|---|---|
 | 31 (x2) | `isLockOut`: inlined `all` fast path disabled | equivalent | `isNotEmpty()` is checked first, so the list is never empty and the fast path never applies. |
 
-## Proposed follow-ups (gaps)
+## Follow-ups from the earlier gap list
 
-1. Test that releasing the active direction while the opposite one is held hands over to the opposite
-   direction in both orders (kills `AutoShift.opposite`).
-2. Assert the payload properties of `GameEvent.HardDropped`, `PieceLocked`, `LinesCleared`, `LevelUp`
-   through the accessors (kills 8 getter mutants).
-3. Assert the constructor properties of `AutoShift`, `LockDelay` and `Scoring.startLevel`
-   (kills 5 getter mutants).
+All three follow-ups from the 42803d3 baseline are done by #135:
+
+1. `AutoShift.opposite` hand-over in both orders: `GameInputTest.holdLeftThenPressRightReleaseRightResumesLeftWithoutImmediateMove` and `holdRightThenPressLeftReleaseLeftResumesRightWithoutImmediateMove`.
+2. `GameEvent` payload accessors: asserted in `GameInputTest` (`hardDropEventReportsRowsDropped`, `pieceLockedEventReportsTypeAndCells`, `linesClearedEventReportsRowsPointsComboAndBackToBack`, `linesClearedEventReportsBackToBackQuad`, `levelUpEventReportsNewLevel`).
+3. Constructor properties of `AutoShift`, `LockDelay` and `Scoring.startLevel`: `GameConfigTest.autoShiftExposesDasAndArr`, `lockDelayExposesDelayAndResetCap`, `scoringExposesStartLevelAndStartsAtIt`.
+
+Open: `PieceQueue.kt:44` (low value, see above). A test that asserts the exception message of an empty
+preview restore would kill it; not pursued because the message is not part of the spec.
