@@ -304,6 +304,11 @@ Always call it on the application context (`context.applicationContext.dataStore
 
 JSON uses `kotlinx.serialization` (`Json { ignoreUnknownKeys = true }`).
 
+Reading never crashes on bad stored data: a missing key, a value of the wrong type (for example a
+String under `das_ms`), an unknown enum name (matched case-sensitively) or unparseable JSON each
+fall back to that key's default. A read failure of the whole file (`IOException`) is treated as
+empty preferences.
+
 ## 11. Navigation
 
 `StackfallNavHost` with string routes from `object Routes`:
