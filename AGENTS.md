@@ -111,6 +111,10 @@ Run the issue's **Verify** commands and make sure they pass. At minimum:
 - Engine-only issues: `./gradlew :engine:test`
 - Anything touching `:app` or the build: `./gradlew test lint assembleDebug`
 
+If you added or changed instrumented tests, run `./gradlew :app:connectedDebugAndroidTest --rerun-tasks`
+3 times in a row (one lock hold) and report all three results. One green run proves nothing about
+flakiness, and a reviewer will repeat it.
+
 Then go through the issue's **Done when** checklist and confirm every item.
 
 Known lint warnings you can ignore (report the count, do not fix): `OldTargetApi` (target SDK 36
