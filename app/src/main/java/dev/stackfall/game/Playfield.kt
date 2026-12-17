@@ -58,7 +58,7 @@ internal fun visibleCells(
     snapshot: GameSnapshot,
     cell: Float,
     palette: Palette,
-    showGhost: Boolean = true,
+    showGhost: Boolean,
 ): List<CellDraw> {
     val draws = mutableListOf<CellDraw>()
     for (y in 0 until Board.VISIBLE_HEIGHT) {

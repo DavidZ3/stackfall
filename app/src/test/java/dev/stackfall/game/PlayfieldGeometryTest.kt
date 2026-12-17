@@ -38,7 +38,7 @@ class PlayfieldGeometryTest {
         val board = Board.fromText("...T......")
         assertEquals(
             listOf(CellDraw(Offset(30f, 190f), DuskPalette.pieces.getValue(PieceType.T))),
-            visibleCells(snapshot(board), 10f, DuskPalette),
+            visibleCells(snapshot(board), 10f, DuskPalette, showGhost = true),
         )
     }
 
@@ -49,7 +49,7 @@ class PlayfieldGeometryTest {
         val board = Board.fromText(rows.joinToString("\n"))
         assertEquals(
             listOf(CellDraw(Offset(0f, 0f), DuskPalette.pieces.getValue(PieceType.I))),
-            visibleCells(snapshot(board), 10f, DuskPalette),
+            visibleCells(snapshot(board), 10f, DuskPalette, showGhost = true),
         )
     }
 
@@ -64,7 +64,7 @@ class PlayfieldGeometryTest {
                 CellDraw(Offset(20f, 10f), i),
                 CellDraw(Offset(20f, 0f), i),
             ),
-            visibleCells(snapshot(Board.empty(), active), 10f, DuskPalette),
+            visibleCells(snapshot(Board.empty(), active), 10f, DuskPalette, showGhost = true),
         )
     }
 
@@ -80,13 +80,13 @@ class PlayfieldGeometryTest {
                 CellDraw(Offset(40f, 80f), o),
                 CellDraw(Offset(50f, 80f), o),
             ),
-            visibleCells(snapshot(Board.empty(), active), 10f, DuskPalette),
+            visibleCells(snapshot(Board.empty(), active), 10f, DuskPalette, showGhost = true),
         )
     }
 
     @Test
     fun noActivePieceDrawsOnlyLockedCells() {
-        assertEquals(emptyList<CellDraw>(), visibleCells(snapshot(Board.empty()), 10f, DuskPalette))
+        assertEquals(emptyList<CellDraw>(), visibleCells(snapshot(Board.empty()), 10f, DuskPalette, showGhost = true))
     }
 
     @Test
@@ -97,7 +97,7 @@ class PlayfieldGeometryTest {
                 CellDraw(Offset(0f, 190f), DuskPalette.pieces.getValue(PieceType.T)),
                 CellDraw(Offset(90f, 190f), DuskPalette.pieces.getValue(PieceType.L)),
             ),
-            visibleCells(snapshot(board), 10f, DuskPalette),
+            visibleCells(snapshot(board), 10f, DuskPalette, showGhost = true),
         )
     }
 
@@ -195,7 +195,7 @@ class PlayfieldGeometryTest {
                 CellDraw(Offset(40f, 80f), o),
                 CellDraw(Offset(50f, 80f), o),
             ),
-            visibleCells(snapshot(board, active, ghost), 10f, DuskPalette),
+            visibleCells(snapshot(board, active, ghost), 10f, DuskPalette, showGhost = true),
         )
     }
 
