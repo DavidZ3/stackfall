@@ -27,22 +27,24 @@ fun Modifier.gameGestures(cellWidthPx: Float, onInput: (Input) -> Unit): Modifie
                 cellWidthPx = cellWidthPx,
                 density = density,
             )
-            controller.onDown(down.position.x, down.position.y, down.uptimeMillis).forEach(onInput)
-            val id = down.id
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == id }
-                if (change == null) {
-                    controller.onCancel().forEach(onInput)
-                    break
-                }
-                if (change.changedToUp()) {
-                    controller.onUp(change.position.x, change.position.y, change.uptimeMillis).forEach(onInput)
+            try {
+                controller.onDown(down.position.x, down.position.y, down.uptimeMillis).forEach(onInput)
+                val id = down.id
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == id } ?: break
+                    if (change.changedToUp()) {
+                        controller.onUp(change.position.x, change.position.y, change.uptimeMillis).forEach(onInput)
+                        change.consume()
+                        break
+                    }
+                    controller.onMove(change.position.x, change.position.y, change.uptimeMillis).forEach(onInput)
                     change.consume()
-                    break
                 }
-                controller.onMove(change.position.x, change.position.y, change.uptimeMillis).forEach(onInput)
-                change.consume()
+            } finally {
+                // Releases a held soft drop when the gesture ends without an up (APP.md section 8).
+                // After onUp the controller is reset, so this emits nothing in the normal case.
+                controller.onCancel().forEach(onInput)
             }
         }
     }

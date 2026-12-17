@@ -1,0 +1,147 @@
+package dev.stackfall.game
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.stackfall.engine.Input
+import dev.stackfall.input.gameGestures
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Tests [gameGestures] on its own, in a plain Box, so the cell size and the area size can be set
+ * directly. Covers the measurement guard, the restart when the cell size changes, the release of
+ * a cancelled gesture, and the rule that only the first pointer counts. See APP.md section 8.
+ */
+@RunWith(AndroidJUnit4::class)
+class GameGesturesModifierTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val recorded = mutableListOf<Input>()
+    private val cellWidth = mutableFloatStateOf(0f)
+
+    @Before
+    fun manualClock() {
+        composeRule.mainClock.autoAdvance = false
+    }
+
+    @Test
+    fun dragIsIgnoredWhileCellWidthIsNotMeasured() {
+        setHost(width = HOST_WIDTH)
+
+        composeRule.onNodeWithTag(HOST_TAG).performTouchInput { dragRight(cells = 3.5f) }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        assertEquals(emptyList<Input>(), recorded)
+    }
+
+    @Test
+    fun dragMovesThreeColumnsAfterCellWidthIsMeasured() {
+        setHost(width = HOST_WIDTH)
+        composeRule.runOnIdle { cellWidth.floatValue = CELL_PX }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        composeRule.onNodeWithTag(HOST_TAG).performTouchInput { dragRight(cells = 3.5f) }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        assertEquals(rightMoves(count = 3), recorded)
+    }
+
+    @Test
+    fun dragIsIgnoredWhenAreaIsNarrowerThan10Px() {
+        setHost(width = NARROW_WIDTH)
+        composeRule.runOnIdle { cellWidth.floatValue = CELL_PX }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        composeRule.onNodeWithTag(HOST_TAG).performTouchInput { dragRight(cells = 3.5f) }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        assertEquals(emptyList<Input>(), recorded)
+    }
+
+    @Test
+    fun cancelledGestureReleasesHeldSoftDrop() {
+        setHost(width = HOST_WIDTH)
+        composeRule.runOnIdle { cellWidth.floatValue = CELL_PX }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        composeRule.onNodeWithTag(HOST_TAG).performTouchInput {
+            down(center)
+            moveTo(center + Offset(0f, CELL_PX * 3f), delayMillis = 16)
+        }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+        assertEquals(listOf(Input.SoftDropPressed), recorded)
+
+        // Changing the cell size restarts the pointer input while the finger is still down.
+        composeRule.runOnIdle { cellWidth.floatValue = CELL_PX * 2f }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        assertEquals(listOf(Input.SoftDropPressed, Input.SoftDropReleased), recorded)
+    }
+
+    @Test
+    fun secondPointerDoesNotChangeTheFirstPointersGesture() {
+        setHost(width = HOST_WIDTH)
+        composeRule.runOnIdle { cellWidth.floatValue = CELL_PX }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        composeRule.onNodeWithTag(HOST_TAG).performTouchInput {
+            down(0, center)
+            down(1, center + Offset(0f, CELL_PX * 2f))
+            move()
+            moveTo(1, center + Offset(CELL_PX * 5f, CELL_PX * 2f))
+            move()
+            moveTo(0, center + Offset(CELL_PX * 3.5f, 0f))
+            move()
+            up(1)
+            move()
+            up(0)
+        }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+
+        assertEquals(rightMoves(count = 3), recorded)
+    }
+
+    private fun setHost(width: Dp) {
+        composeRule.setContent {
+            Box(
+                Modifier
+                    .testTag(HOST_TAG)
+                    .size(width = width, height = HOST_HEIGHT)
+                    .gameGestures(cellWidth.floatValue) { recorded += it },
+            )
+        }
+        composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+    }
+
+    private fun rightMoves(count: Int): List<Input> =
+        List(count) { listOf(Input.MoveRightPressed, Input.MoveRightReleased) }.flatten()
+
+    private fun androidx.compose.ui.test.TouchInjectionScope.dragRight(cells: Float) {
+        down(center)
+        moveTo(center + Offset(CELL_PX * cells, 0f), delayMillis = 16)
+        up()
+    }
+
+    private companion object {
+        const val HOST_TAG = "gestureHost"
+        const val CELL_PX = 50f
+        const val INPUT_SETTLE_MS = 100L
+        val HOST_WIDTH: Dp = 300.dp
+        val NARROW_WIDTH: Dp = 2.dp
+        val HOST_HEIGHT: Dp = 300.dp
+    }
+}

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +64,7 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .testTag(GESTURE_AREA_TAG)
                     .gameGestures(cellPx, viewModel::onInput),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
@@ -125,4 +127,7 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
 }
 
 private const val NEXT_PREVIEW_COUNT = 5
+
+/** Test tag of the middle Row, the gesture area (hold column, well, next column). */
+internal const val GESTURE_AREA_TAG = "gestureArea"
 private val SIDE_COLUMN_WIDTH = 56.dp
