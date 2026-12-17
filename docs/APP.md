@@ -17,7 +17,7 @@ Game rules live in `:engine` and are specified in [ENGINE.md](ENGINE.md).
 |---|---|
 | `dev.stackfall` | `MainActivity` |
 | `dev.stackfall.ui.theme` | `Theme.kt` (Material theme), `Palette.kt` (game colors, section 5) |
-| `dev.stackfall.game` | `GameViewModel`, `GameScreen`, `Playfield`, `PiecePreview`, `Hud`, `ControlButtons`, `BlockPainter`, `PauseOverlay`, `GameOverOverlay` |
+| `dev.stackfall.game` | `GameViewModel`, `GameScreen`, `Playfield`, `PiecePreview`, `Hud`, `BlockPainter`, `PauseOverlay`, `GameOverOverlay` |
 | `dev.stackfall.input` | `GestureController` (pure Kotlin), `GestureModifier.kt` |
 | `dev.stackfall.feedback` | `Haptics`, `SoundEffects` |
 | `dev.stackfall.data` | `DataStore.kt`, `GameSettings`, `SettingsRepository`, `HighScore`, `HighScoreStore`, `HighScoreRepository`, `SavedGameRepository` |
@@ -116,7 +116,8 @@ screen leaves composition the loop is cancelled and simulated time stops.
 
 ## 5. Palette
 
-The look is our own. Do not use the classic per-piece colors of other falling-block games.
+The pieces use the classic per-piece colors (owner decision: this is a personal build): I cyan,
+O yellow, T purple, S green, Z red, J blue, L orange. The rest of the look is our own.
 
 ```kotlin
 data class Palette(
@@ -137,65 +138,40 @@ data class Palette(
 | text | #E8E6F0 | #2B2A33 |
 | textMuted | #9A98AC | #6B6878 |
 | accent | #F2B880 | #C8553D |
-| I | #F2B880 | #D98E48 |
-| O | #E86A6A | #C8553D |
-| T | #6CC5B0 | #2E8B77 |
-| S | #F4D35E | #C9A227 |
-| Z | #9C89F5 | #6F5BD3 |
-| J | #E58FC5 | #C2569B |
-| L | #5AA9E6 | #2F7FC1 |
+| I | #00F0F0 | #00A8B8 |
+| O | #F0F000 | #D8B800 |
+| T | #A000F0 | #8A00D0 |
+| S | #00F000 | #00A800 |
+| Z | #F00000 | #D00000 |
+| J | #2060FF | #0040D8 |
+| L | #F0A000 | #E08800 |
 
 ## 6. Game screen layout (portrait)
 
 ```
-Column(fillMaxSize, background = palette.background, padding 12.dp, verticalArrangement = spacedBy(8.dp))
- ├─ Hud                         score / level / lines in one row
- ├─ Row(weight 1f, fillMaxWidth, spacedBy 8.dp)
- │   ├─ Column(width 56.dp)      "HOLD" label (textMuted, 12.sp) + PiecePreview(hold, dimmed = !holdAvailable), fillMaxWidth, square
- │   ├─ Playfield                weight(1f, fill = false).aspectRatio(0.5f, matchHeightConstraintsFirst = true), testTag "playfield"
- │   └─ Column(width 56.dp)      "NEXT" label + 5 PiecePreview squares: the first fillMaxWidth(1f), the rest fillMaxWidth(0.7f), centered
- └─ ControlButtons              height 72.dp (hidden when the control scheme is GESTURES, from M4)
+Column(fillMaxSize, background = palette.background, padding 8.dp, verticalArrangement = spacedBy(8.dp))
+ ├─ Row(fillMaxWidth, height 60.dp, spacedBy 8.dp, verticalAlignment = Alignment.Bottom)   the top bar, testTag "topBar"
+ │   ├─ Column(width 44.dp)     "HOLD" label (textMuted, 10.sp) + PiecePreview(hold, dimmed = !holdAvailable), fillMaxWidth, square
+ │   ├─ Hud(Modifier.weight(1f))
+ │   └─ Column                  "NEXT" label + Row(spacedBy 4.dp, verticalAlignment = Alignment.Bottom) of the first
+ │                              3 next pieces: PiecePreview 44.dp, 30.dp, 30.dp (square)
+ └─ Playfield                   weight(1f).fillMaxWidth().wrapContentWidth(CenterHorizontally)
+                                .aspectRatio(0.5f, matchHeightConstraintsFirst = true), testTag "playfield"
 ```
 
 The outer Column also applies `Modifier.safeDrawingPadding()` so nothing sits under the system bars.
-The Row centers its children horizontally and aligns them to the top (`Alignment.Top`). The side columns have a fixed 56.dp width so the labels
-never wrap; the Playfield takes the remaining width or the full height, whichever gives the smaller
-1:2 rectangle (`aspectRatio` falls back to the width constraint when the height-first size does not fit).
+The board gets all the space below the top bar: the full height, or the full width when the
+screen is too narrow for a 1:2 rectangle of that height (`aspectRatio` falls back to the width
+constraint). On a Pixel 8 that is about 377 dp wide. Only 3 of the 5 next pieces are shown.
+The pause button (#33) is added at the end of the top bar.
 
-`Hud`: three labeled values ("SCORE", "LEVEL", "LINES"), label in `textMuted` 12.sp, value in
-`text` 20.sp, monospaced digits (`fontFeatureSettings = "tnum"`).
+`Hud`: three labeled values ("SCORE", "LEVEL", "LINES") spread evenly, label in `textMuted` 10.sp, value in
+`text` 18.sp, monospaced digits (`fontFeatureSettings = "tnum"`).
 
 ## 7. Button controls
 
-`ControlButtons(onInput: (Input) -> Unit, palette: Palette, modifier: Modifier = Modifier)`: one row
-of 7 equal-width buttons (`Modifier.weight(1f)`, 4.dp gaps). Each is a `Box` with a rounded
-(8.dp) `wellBackground` fill, a 1.dp `wellBorder` border, and a centered text glyph in `text`
-color, 20.sp. No icon library. The content description (via `Modifier.semantics { contentDescription = ... }`)
-is the button name:
-
-| Glyph | Content description | Input |
-|---|---|---|
-| `H` | Hold | Hold |
-| `↺` | Rotate counter-clockwise | RotateCcw |
-| `←` | Left | MoveLeftPressed / MoveLeftReleased |
-| `↓` | Soft drop | SoftDropPressed / SoftDropReleased |
-| `→` | Right | MoveRightPressed / MoveRightReleased |
-| `↻` | Rotate clockwise | RotateCw |
-| `⇊` | Hard drop | HardDrop |
-
-Left, Right and Soft drop send press and release so auto-shift works:
-
-```kotlin
-Modifier.pointerInput(Unit) {
-    detectTapGestures(onPress = {
-        onInput(Input.MoveLeftPressed)
-        tryAwaitRelease()
-        onInput(Input.MoveLeftReleased)
-    })
-}
-```
-
-The other four send a single input on press (also via `onPress`, not `onTap`, for zero latency).
+Removed (owner decision): the game is played with gestures only (section 8). There are no
+on-screen control buttons and no control-scheme setting.
 
 ## 8. Gesture controls
 
@@ -283,6 +259,11 @@ The game screen collects `viewModel.events` in a `LaunchedEffect` and forwards e
   `app/src/main/res/raw/`: `sfx_move`, `sfx_rotate`, `sfx_lock`, `sfx_hold`, `sfx_clear`,
   `sfx_clear4`, `sfx_levelup`, `sfx_gameover`. `LinesCleared` with 4 rows plays `sfx_clear4`,
   otherwise `sfx_clear`. `release()` is called when the game screen leaves.
+- `Music(context)`: one looping `MediaPlayer` playing `R.raw.music_level1` (OGG Vorbis,
+  `USAGE_GAME`, `CONTENT_TYPE_MUSIC`, volume 0.5). It plays only while the music setting is on,
+  the game phase is `PLAYING` and the screen is at least `RESUMED`; otherwise it is paused (and
+  resumes from the same position). `release()` is called when the game screen leaves.
+  The tracks and their licenses are listed in `docs/ASSETS.md`.
 
 ## 10. Persistence
 
@@ -293,11 +274,11 @@ Always call it on the application context (`context.applicationContext.dataStore
 
 | Key | Type | Default | Owner |
 |---|---|---|---|
-| `control_scheme` | String (`GESTURES` / `BUTTONS`) | `GESTURES` | SettingsRepository |
 | `das_ms` | Int, 50..300 | 170 | SettingsRepository |
 | `arr_ms` | Int, 0..100 | 50 | SettingsRepository |
 | `haptics` | Boolean | true | SettingsRepository |
 | `sound` | Boolean | true | SettingsRepository |
+| `music` | Boolean | true | SettingsRepository |
 | `ghost` | Boolean | true | SettingsRepository |
 | `theme` | String (`DUSK` / `PAPER`) | `DUSK` | SettingsRepository |
 | `high_scores` | String (JSON list of `HighScore`) | `[]` | HighScoreRepository |
@@ -323,7 +304,7 @@ empty preferences.
   assertions (`import kotlin.test.Test`), backed by JUnit 4.
 - Instrumented tests (`./gradlew :app:connectedDebugAndroidTest`) need a running emulator or
   device; see README. Tests of the whole screen use `createAndroidComposeRule<MainActivity>()`;
-  tests of one composable in isolation (a button row, the HUD) use `createComposeRule()`.
+  tests of one composable in isolation (the HUD, a preview) use `createComposeRule()`.
 - The game screen's frame loop requests a frame forever, so Compose never becomes idle while it
   runs. Every instrumented test that shows `GameScreen` must set
   `composeRule.mainClock.autoAdvance = false` first, then drive time explicitly with
