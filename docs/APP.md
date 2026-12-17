@@ -263,6 +263,9 @@ column.
 each gesture it creates a fresh `GestureController(widthPx = size.width, cellWidthPx, density)`, but
 only if `size.width >= 10` and `cellWidthPx >= 1f`; otherwise it ignores that gesture (consumes
 nothing). It uses `PointerInputChange.uptimeMillis` as the time and tracks only the first pointer.
+If the gesture ends without the first pointer going up (a cancel, or the coroutine being cancelled
+because the cell size changed or the screen left), it calls the controller's `onCancel()` in a
+`finally`, so a held soft drop is always released.
 `GameScreen` measures the well with `Modifier.onSizeChanged { cellPx = it.width / 10f }` on the
 Playfield call site (state `var cellPx by remember { mutableFloatStateOf(0f) }`) and applies
 `Modifier.gameGestures(cellPx, viewModel::onInput)` to the middle Row.
