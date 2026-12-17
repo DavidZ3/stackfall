@@ -477,8 +477,13 @@ class GameInputTest {
         assertEquals(null, started.hold)
     }
 
+    /**
+     * Regression guard, not a spec check: the figures below were recorded from the implementation, not
+     * derived from ENGINE.md. Spec facts for these inputs are in ENGINE.md 14.3 and 14.5 and the tests above.
+     * A change here means behaviour changed; check it against the spec before updating the figures.
+     */
     @Test
-    fun goldenReplayMatchesReferenceModel() {
+    fun characterizationReplayIsStable() {
         val game = startedGame()
         val script = listOf(
             0L to listOf(Input.MoveLeftPressed),
@@ -527,6 +532,127 @@ class GameInputTest {
             """.trimIndent(),
             snapshot.board.toText(rows = 6),
         )
+    }
+
+    @Test
+    fun holdLeftThenPressRightReleaseRightResumesLeftWithoutImmediateMove() {
+        // ENGINE.md 11: releasing the active direction hands over to the other held one, with its timer
+        // restarted and no immediate move. Left pressed at 0 ms (x 2), right pressed at 100 ms (x 3), right
+        // released at 150 ms: left is active again, x stays 3. Left repeats 170 ms after the hand-over.
+        val game = startedGame()
+        game.tick(0, listOf(Input.MoveLeftPressed))
+        game.tick(100)
+        game.tick(0, listOf(Input.MoveRightPressed))
+        assertEquals(3, game.snapshot().active?.x)
+        game.tick(50)
+        val handOver = game.tick(0, listOf(Input.MoveRightReleased))
+        assertEquals(emptyList<GameEvent>(), handOver.events)
+        assertEquals(3, handOver.snapshot.active?.x)
+        assertEquals(listOf(170, 220, 270), movedAt(game, 270))
+        assertEquals(0, game.snapshot().active?.x)
+    }
+
+    @Test
+    fun holdRightThenPressLeftReleaseLeftResumesRightWithoutImmediateMove() {
+        // Mirror of the test above (ENGINE.md 11). Right pressed at 0 ms (x 4), left pressed at 100 ms (x 3),
+        // left released at 150 ms: right is active again with x 3, and repeats at 170, 220 and 270 ms after
+        // the hand-over, reaching the right wall (x 6) at 270 ms.
+        val game = startedGame()
+        game.tick(0, listOf(Input.MoveRightPressed))
+        game.tick(100)
+        game.tick(0, listOf(Input.MoveLeftPressed))
+        assertEquals(3, game.snapshot().active?.x)
+        game.tick(50)
+        val handOver = game.tick(0, listOf(Input.MoveLeftReleased))
+        assertEquals(emptyList<GameEvent>(), handOver.events)
+        assertEquals(3, handOver.snapshot.active?.x)
+        assertEquals(listOf(170, 220, 270), movedAt(game, 270))
+        assertEquals(6, game.snapshot().active?.x)
+    }
+
+    @Test
+    fun hardDropEventReportsRowsDropped() {
+        // ENGINE.md 14.5: the seed-42 I hard drops 19 rows from y 17 to the floor (y -2).
+        val events = startedGame().tick(0, listOf(Input.HardDrop)).events
+        assertEquals(19, events.filterIsInstance<GameEvent.HardDropped>().single().rows)
+    }
+
+    @Test
+    fun pieceLockedEventReportsTypeAndCells() {
+        // ENGINE.md 3: I spawns with cells (0..3, 2) relative to y, so it lands on row 0 at columns 3..6.
+        val events = startedGame().tick(0, listOf(Input.HardDrop)).events
+        val locked = events.filterIsInstance<GameEvent.PieceLocked>().single()
+        assertEquals(PieceType.I, locked.type)
+        assertEquals(listOf(Cell(3, 0), Cell(4, 0), Cell(5, 0), Cell(6, 0)), locked.cells)
+    }
+
+    @Test
+    fun linesClearedEventReportsRowsPointsComboAndBackToBack() {
+        // A vertical I in column 0 fills rows 0..3 (ENGINE.md 3: LEFT cells are column x + 1, and the I falls to
+        // row 0). ENGINE.md 12: a quad at level 1 scores 800 with no combo and no back-to-back.
+        val cleared = quadWithVerticalI(restoredGame(quadBoardText())).events
+            .filterIsInstance<GameEvent.LinesCleared>().single()
+        assertEquals(listOf(0, 1, 2, 3), cleared.rows)
+        assertEquals(800, cleared.points)
+        assertEquals(0, cleared.combo)
+        assertEquals(false, cleared.backToBack)
+    }
+
+    @Test
+    fun linesClearedEventReportsBackToBackQuad() {
+        // ENGINE.md 12: a quad directly after a quad is back-to-back: 800 x 3 / 2 = 1200 at level 1, and the
+        // combo counter goes from -1 to 0, adding no combo points. The restored game starts with back-to-back active.
+        val cleared = quadWithVerticalI(restoredGame(quadBoardText(), backToBack = true)).events
+            .filterIsInstance<GameEvent.LinesCleared>().single()
+        assertEquals(listOf(0, 1, 2, 3), cleared.rows)
+        assertEquals(1200, cleared.points)
+        assertEquals(0, cleared.combo)
+        assertEquals(true, cleared.backToBack)
+    }
+
+    @Test
+    fun levelUpEventReportsNewLevel() {
+        // ENGINE.md 12: the tenth line raises the level to startLevel + 10 / 10 = 2. The game has 9 lines already
+        // and the I clears row 0 (see the line-clear tests above for the drop).
+        val game = restoredGame(board = "###....###", lines = 9)
+        val levelUp = game.tick(0, listOf(Input.HardDrop)).events
+            .filterIsInstance<GameEvent.LevelUp>().single()
+        assertEquals(2, levelUp.level)
+    }
+
+    /** Rows 0..3 are full except column 0, which a vertical I fills (ENGINE.md 3 LEFT shape). */
+    private fun quadBoardText(): String = List(4) { ".#########" }.joinToString("\n")
+
+    /** Rotates the spawned I to LEFT, moves it 4 columns left into column 0, and hard drops it. */
+    private fun quadWithVerticalI(game: Game): TickResult {
+        game.tick(0, listOf(Input.RotateCcw))
+        return game.tick(0, List(4) { listOf(Input.MoveLeftPressed, Input.MoveLeftReleased) }.flatten() + Input.HardDrop)
+    }
+
+    /** A PAUSED seed-42 game (resumed) with the given board text, back-to-back flag, or line count. */
+    private fun restoredGame(
+        board: String = quadBoardText(),
+        lines: Int = 0,
+        backToBack: Boolean = false,
+    ): Game {
+        val base = startedGame().save()
+        val saved = base.copy(
+            boardText = board,
+            lines = lines,
+            level = 1,
+            combo = -1,
+            backToBack = backToBack,
+        )
+        return Game.restore(saved).also { it.resume() }
+    }
+
+    /** Runs [ms] single millisecond ticks and returns the milliseconds (1-based) at which a Moved event occurred. */
+    private fun movedAt(game: Game, ms: Int): List<Int> {
+        val at = mutableListOf<Int>()
+        for (t in 1..ms) {
+            if (game.tick(1).events.contains(GameEvent.Moved)) at += t
+        }
+        return at
     }
 
     @Test
