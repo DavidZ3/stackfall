@@ -121,7 +121,7 @@ Then go through the issue's **Done when** checklist and confirm every item.
 
 Known lint warnings you can ignore (report the count, do not fix): `OldTargetApi` (target SDK 36
 is deliberate), `DataExtractionRules` (backup rules, revisited with #36/#57) and, until #41 adds an
-icon, `MissingApplicationIcon`. Any lint **error**, or a
+icon, `MissingApplicationIcon`, and until #118 plays it, `UnusedResources` on `raw/music_level1.ogg`. Any lint **error**, or a
 new warning your change introduced, must be fixed or explained in the PR.
 
 ## 6. Commit and pull request
