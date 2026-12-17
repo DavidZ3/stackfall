@@ -66,6 +66,10 @@ class SettingsRepositoryTest {
         expected = expected.copy(ghost = false)
         assertEquals(expected, repository.settings.first())
 
+        repository.setMusic(false)
+        expected = expected.copy(music = false)
+        assertEquals(expected, repository.settings.first())
+
         repository.setTheme(ThemeChoice.PAPER)
         expected = expected.copy(theme = ThemeChoice.PAPER)
         assertEquals(expected, repository.settings.first())

@@ -18,6 +18,7 @@ data class GameSettings(
     val arrMs: Int = 50,
     val haptics: Boolean = true,
     val sound: Boolean = true,
+    val music: Boolean = true,
     val ghost: Boolean = true,
     val theme: ThemeChoice = ThemeChoice.DUSK,
 )

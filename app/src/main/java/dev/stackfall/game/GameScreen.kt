@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -24,13 +25,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.stackfall.engine.GameEvent
 import dev.stackfall.engine.GameStatus
+import dev.stackfall.feedback.Music
 import dev.stackfall.input.gameGestures
 import dev.stackfall.ui.theme.DuskPalette
 import dev.stackfall.ui.theme.Palette
@@ -41,6 +47,17 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
     val snapshot by viewModel.state.collectAsStateWithLifecycle()
     var cellPx by remember { mutableFloatStateOf(0f) }
     var lineFlash by remember { mutableStateOf<LineFlash?>(null) }
+    val context = LocalContext.current
+    val music = remember { Music(context.applicationContext) }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+
+    DisposableEffect(music) {
+        onDispose { music.release() }
+    }
+
+    LaunchedEffect(snapshot.status, lifecycleState) {
+        music.update(snapshot.status, lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.start()

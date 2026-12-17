@@ -15,6 +15,7 @@ class SettingsTest {
     private val arrMs = intPreferencesKey("arr_ms")
     private val haptics = booleanPreferencesKey("haptics")
     private val sound = booleanPreferencesKey("sound")
+    private val music = booleanPreferencesKey("music")
     private val ghost = booleanPreferencesKey("ghost")
     private val theme = stringPreferencesKey("theme")
 
@@ -31,6 +32,7 @@ class SettingsTest {
         assertEquals(50, settings.arrMs)
         assertEquals(true, settings.haptics)
         assertEquals(true, settings.sound)
+        assertEquals(true, settings.music)
         assertEquals(true, settings.ghost)
         assertEquals(ThemeChoice.DUSK, settings.theme)
     }
@@ -121,6 +123,16 @@ class SettingsTest {
     }
 
     @Test
+    fun musicFalseIsRead() {
+        assertEquals(false, preferencesOf(music to false).toGameSettings().music)
+    }
+
+    @Test
+    fun wrongTypedMusicFallsBackToTrue() {
+        assertEquals(true, preferencesOf(intPreferencesKey("music") to 0).toGameSettings().music)
+    }
+
+    @Test
     fun ghostFalseIsRead() {
         assertEquals(false, preferencesOf(ghost to false).toGameSettings().ghost)
     }
@@ -176,6 +188,7 @@ class SettingsTest {
             intPreferencesKey("haptics") to 0,
             intPreferencesKey("sound") to 0,
             intPreferencesKey("ghost") to 0,
+            intPreferencesKey("music") to 0,
             intPreferencesKey("theme") to 1,
         ).toGameSettings()
         assertEquals(GameSettings(), settings)

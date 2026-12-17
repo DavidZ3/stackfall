@@ -17,6 +17,7 @@ private val DAS_MS_KEY = intPreferencesKey("das_ms")
 private val ARR_MS_KEY = intPreferencesKey("arr_ms")
 private val HAPTICS_KEY = booleanPreferencesKey("haptics")
 private val SOUND_KEY = booleanPreferencesKey("sound")
+private val MUSIC_KEY = booleanPreferencesKey("music")
 private val GHOST_KEY = booleanPreferencesKey("ghost")
 private val THEME_KEY = stringPreferencesKey("theme")
 
@@ -61,6 +62,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[SOUND_KEY] = value }
     }
 
+    suspend fun setMusic(value: Boolean) {
+        dataStore.edit { it[MUSIC_KEY] = value }
+    }
+
     suspend fun setGhost(value: Boolean) {
         dataStore.edit { it[GHOST_KEY] = value }
     }
@@ -83,6 +88,7 @@ internal fun Preferences.toGameSettings(): GameSettings {
         arrMs = intOr(ARR_MS_KEY, defaults.arrMs).coerceIn(ARR_MS_RANGE),
         haptics = booleanOr(HAPTICS_KEY, defaults.haptics),
         sound = booleanOr(SOUND_KEY, defaults.sound),
+        music = booleanOr(MUSIC_KEY, defaults.music),
         ghost = booleanOr(GHOST_KEY, defaults.ghost),
         theme = enumOr(THEME_KEY, defaults.theme),
     )
