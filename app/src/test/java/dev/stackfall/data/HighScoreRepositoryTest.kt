@@ -16,7 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -151,12 +151,15 @@ class HighScoreRepositoryTest {
     @Test
     fun scoresPersistAcrossRepositoriesOverTheSameFile() = runTest {
         val file = File(tempFolder.root, "test.preferences_pb")
-        val firstScope = CoroutineScope(Job() + Dispatchers.IO)
+        val firstJob = Job()
+        val firstScope = CoroutineScope(firstJob + Dispatchers.IO)
         try {
             val first = HighScoreRepository(dataStore(firstScope, file))
             first.submit(score(250, epoch = 5))
         } finally {
-            firstScope.cancel()
+            // DataStore releases the file only when the scope job has completed, and cancel()
+            // returns before that, so wait for it before opening a second store on the file.
+            firstJob.cancelAndJoin()
         }
 
         val second = HighScoreRepository(dataStore(backgroundScope, file))
