@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -24,6 +25,23 @@ fun Playfield(
     palette: Palette,
     modifier: Modifier = Modifier,
     showGhost: Boolean = true,
+    flash: () -> LineFlash? = { null },
+) {
+    PlayfieldCanvas(snapshot, palette, modifier, showGhost, flash, nanoTime = System::nanoTime)
+}
+
+/**
+ * [Playfield] with the frame clock passed in, so a test can draw a flash at a known age. The flash
+ * age is `nanoTime() - startNanos`. [Playfield] passes `System::nanoTime`.
+ */
+@Composable
+internal fun PlayfieldCanvas(
+    snapshot: () -> GameSnapshot,
+    palette: Palette,
+    modifier: Modifier,
+    showGhost: Boolean,
+    flash: () -> LineFlash?,
+    nanoTime: () -> Long,
 ) {
     Canvas(modifier.testTag("playfield")) {
         val cell = size.width / Board.WIDTH
@@ -40,6 +58,24 @@ fun Playfield(
             color = palette.wellBorder,
             style = Stroke(width = 2.dp.toPx()),
         )
+        val current = flash()
+        val now = nanoTime()
+        flashRows(current, now, cell).forEach {
+            drawRect(
+                color = Color.White,
+                topLeft = Offset(0f, it.top),
+                size = Size(size.width, it.height),
+                alpha = it.alpha,
+            )
+        }
+        val borderAlpha = quadBorderAlpha(current, now)
+        if (borderAlpha > 0f) {
+            drawRect(
+                color = palette.accent,
+                style = Stroke(width = 4.dp.toPx()),
+                alpha = borderAlpha,
+            )
+        }
     }
 }
 

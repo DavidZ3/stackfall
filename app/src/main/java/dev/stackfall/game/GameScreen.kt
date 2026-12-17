@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.stackfall.engine.GameEvent
 import dev.stackfall.engine.GameStatus
 import dev.stackfall.input.gameGestures
 import dev.stackfall.ui.theme.DuskPalette
@@ -38,10 +40,19 @@ import dev.stackfall.ui.theme.Palette
 fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPalette) {
     val snapshot by viewModel.state.collectAsStateWithLifecycle()
     var cellPx by remember { mutableFloatStateOf(0f) }
+    var lineFlash by remember { mutableStateOf<LineFlash?>(null) }
 
     LaunchedEffect(viewModel) {
         viewModel.start()
         viewModel.runFrameLoop()
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            if (event is GameEvent.LinesCleared) {
+                lineFlash = lineFlashFor(event.rows, System.nanoTime())
+            }
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -82,6 +93,7 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
                 Playfield(
                     snapshot = { snapshot },
                     palette = palette,
+                    flash = { lineFlash },
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .aspectRatio(0.5f, matchHeightConstraintsFirst = true)
