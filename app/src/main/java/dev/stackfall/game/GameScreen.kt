@@ -39,7 +39,11 @@ import dev.stackfall.ui.theme.Palette
 
 /** The game screen in portrait layout. See APP.md section 6. */
 @Composable
-fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPalette) {
+fun GameScreen(
+    onQuit: () -> Unit,
+    viewModel: GameViewModel = viewModel(),
+    palette: Palette = DuskPalette,
+) {
     val snapshot by viewModel.state.collectAsStateWithLifecycle()
     var cellPx by remember { mutableFloatStateOf(0f) }
     var lineFlash by remember { mutableStateOf<LineFlash?>(null) }
