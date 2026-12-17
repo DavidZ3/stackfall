@@ -8,7 +8,7 @@ reasons behind individual choices are recorded as decision records in [adr/](adr
 Where the code and the specs differ, this document says so (section 12). The specs win: a
 difference is either work in flight (an open issue) or a spec gap to raise on an issue.
 
-**Last reviewed:** `main` at `42803d3` ("Sign debug builds with one committed debug key (#124) (#127)"),
+**Last reviewed:** `main` at `c2fd55e` ("App: haptic feedback (#31) (#115)"),
 2026-12-17. See the review log at the end.
 
 ## 1. Purpose and constraints
@@ -44,7 +44,7 @@ flowchart LR
     app --> engine
 ```
 
-Dotted arrows are planned wiring: today `GameScreen` uses neither `feedback` nor `data` (section 12).
+Dotted arrows are planned wiring: today `GameScreen` uses `feedback.Haptics` but not `SoundEffects`, and nothing uses `data` yet (section 12).
 
 ### 2.1 `:engine` (`engine/`)
 
@@ -75,12 +75,12 @@ Sources under `app/src/main/java/dev/stackfall/`.
 | `dev.stackfall` | `MainActivity.kt` | Single activity; `setContent { StackfallTheme { GameScreen() } }` |
 | `dev.stackfall.game` | `GameViewModel.kt`, `GameScreen.kt`, `Playfield.kt`, `LineFlash.kt`, `PiecePreview.kt`, `BlockPainter.kt`, `Hud.kt`, `ControlButtons.kt` | Frame loop, screen layout, drawing |
 | `dev.stackfall.input` | `GestureController.kt` (pure), `GestureModifier.kt` | Touch to `Input` |
-| `dev.stackfall.feedback` | `SoundEffects.kt` | Event to sound (not wired yet) |
+| `dev.stackfall.feedback` | `Haptics.kt`, `SoundEffects.kt` | Event to haptic (wired, #31) and event to sound (not wired yet, #39) |
 | `dev.stackfall.data` | `GameSettings.kt`, `SettingsRepository.kt`, `HighScore.kt`, `HighScoreStore.kt`, `HighScoreRepository.kt`, `SavedGameRepository.kt` | DataStore repositories (not wired yet) |
 | `dev.stackfall.ui.theme` | `Theme.kt`, `Palette.kt` | Material dark scheme, game colors |
 
-APP.md section 1 also lists `nav`, `ui.menu`, `ui.scores`, `ui.settings`, `Haptics`, `Music`,
-`PauseOverlay`, `GameOverOverlay` and `data/DataStore.kt`; those arrive with #31, #32 to #36, #57
+APP.md section 1 also lists `nav`, `ui.menu`, `ui.scores`, `ui.settings`, `Music`,
+`PauseOverlay`, `GameOverOverlay` and `data/DataStore.kt`; those arrive with #32 to #36, #57
 and #118.
 
 ### 2.3 Dependency rules
@@ -121,7 +121,8 @@ flowchart TD
     state --> pf["Playfield Canvas (reads snapshot in draw)"]
     events --> collector["One collector in GameScreen"]
     collector --> flash["LineFlash state"] --> pf
-    collector -.-> fb["Haptics, SoundEffects (planned)"]
+    collector --> haptics["Haptics (#31)"]
+    collector -.-> fb["SoundEffects, Music (planned)"]
 ```
 
 1. **Input.** `Modifier.gameGestures(cellWidthPx, onInput)` (`input/GestureModifier.kt`) runs
@@ -144,7 +145,8 @@ flowchart TD
    receives `snapshot = { snapshot }` and reads it inside the `Canvas` draw lambda.
 6. **Feedback.** One `LaunchedEffect(viewModel) { viewModel.events.collect { ... } }` in
    `GameScreen` turns `LinesCleared` into a `LineFlash` (`lineFlashFor(event.rows, System.nanoTime())`).
-   Haptics (#31, PR #115), sounds (#39) and music (#118) are specified to hook into this same
+   It also forwards every event to `Haptics` (`remember(view) { Haptics(view) }` with `view = LocalView.current`,
+   #31). Sounds (#39) and music (#118) are specified to hook into this same
    collector or the screen lifecycle.
 7. **Persistence.** Repositories exist and are tested but nothing calls them yet. The plan: high
    scores are submitted by the ViewModel on `GameOver` (#34), a paused game is saved by the
@@ -235,8 +237,8 @@ flowchart TD
 | Layer | Where | Runner | What it covers |
 |---|---|---|---|
 | Engine unit tests | `engine/src/test/kotlin/...` (21 test classes and the `ScriptedInputs.kt` helper) | JUnit 5 via `kotlin-test` | Every rule, golden values from the spec, text-fixture boards, golden replay, determinism, save/restore round trips |
-| App JVM tests | `app/src/test/java/...` (11 files) | JUnit 4 via `kotlin-test-junit`, `kotlinx-coroutines-test` | Pure functions extracted from composables, `GestureController`, `GameViewModel.advanceFrame` and `runFrameLoop` (with `BroadcastFrameClock`), repositories over a real `PreferenceDataStoreFactory` file in a `TemporaryFolder`, `soundFor` |
-| Instrumented tests | `app/src/androidTest/java/...` (6 files) | `AndroidJUnitRunner`, Compose UI test | Launch smoke test, gestures wired into the screen, the gesture modifier in isolation, HUD layout, flash pixels (`captureToImage`), control buttons |
+| App JVM tests | `app/src/test/java/...` (12 files) | JUnit 4 via `kotlin-test-junit`, `kotlinx-coroutines-test` | Pure functions extracted from composables, `GestureController`, `GameViewModel.advanceFrame` and `runFrameLoop` (with `BroadcastFrameClock`), repositories over a real `PreferenceDataStoreFactory` file in a `TemporaryFolder`, `soundFor`, `hapticFor` |
+| Instrumented tests | `app/src/androidTest/java/...` (8 files) | `AndroidJUnitRunner`, Compose UI test | Launch smoke test, gestures wired into the screen, haptics wired into the screen (a recording `View` provided through `LocalView`), `Haptics` against a real `View`, the gesture modifier in isolation, HUD layout, flash pixels (`captureToImage`), control buttons |
 
 Notes:
 
@@ -298,7 +300,7 @@ Notes:
 
 Open issues that change the architecture, in the order their dependencies imply:
 
-1. v1 app shell: #31 haptics (PR #115) -> #32 menu and navigation -> #117 gestures-only layout,
+1. v1 app shell (#31 haptics merged as PR #115): #32 menu and navigation -> #117 gestures-only layout,
    #118 music, #128 Airis rename, #35 high scores screen -> #33 pause -> #34 game over and score
    submission -> #36 settings screen and wiring -> #39 sound wiring, #57 saved game and Continue
    -> #114 flash wiring test. #41 icon and splash, #116 classic colors (PR #120).
@@ -309,7 +311,7 @@ Open issues that change the architecture, in the order their dependencies imply:
 
 ## 12. Code versus spec at the reviewed commit
 
-| Spec says | Code at `42803d3` | Status |
+| Spec says | Code at `c2fd55e` | Status |
 |---|---|---|
 | APP.md 6: top bar (HOLD, HUD, 3 NEXT, pause) above a gesture Box with the Playfield; padding 8.dp; HUD 10/18 sp | HUD row on top, a middle Row (HOLD column, Playfield, NEXT column with 5 previews) as the gesture area, `ControlButtons` row at the bottom; padding 12.dp; HUD 12/20 sp | #117, #33 |
 | APP.md 7: no on-screen buttons | `ControlButtons.kt` and `ControlButtonsTest.kt` exist and are used | #117 |
@@ -317,7 +319,7 @@ Open issues that change the architecture, in the order their dependencies imply:
 | APP.md 6: `GameOverOverlay`, `PauseOverlay` | An inline "Game over" box with "Play again" in `GameScreen` | #33, #34 |
 | APP.md 1, 11: `nav`, menu, scores and settings screens | `MainActivity` shows `GameScreen` directly (APP.md 11 allows this until M4) | #32, #35, #36 |
 | APP.md 10: `data/DataStore.kt`, `music` key, no control scheme or theme | No `DataStore.kt`; `GameSettings` has `controlScheme` and `theme`, no `music` | #32, #117, #118, #36 |
-| APP.md 9: Haptics, SoundEffects and Music wired to events | Only the flash is wired; `SoundEffects` exists unwired; no `Haptics` or `Music` | PR #115, #39, #118 |
+| APP.md 9: Haptics, SoundEffects and Music wired to events | The flash and `Haptics` are wired (one collector); `SoundEffects` exists unwired; no `Music`; `haptics.enabled` is not yet tied to a setting | #39, #118, #36 |
 | PLAN.md: the player sees "Airis" | `app_name` is `Stackfall` | #128 |
 | PLAN.md and #118 name the game state type | Code calls it `GameStatus`; #118's spec says `GamePhase` | Spec typo in #118 |
 | PLAN.md: portrait only | Not enforced (section 10) | Spec gap |
@@ -326,4 +328,4 @@ Open issues that change the architecture, in the order their dependencies imply:
 
 | Date | `main` commit | Reviewed | Notes |
 |---|---|---|---|
-| 2026-12-17 | `42803d3` | Whole repo: specs, build, CI, tools, all `engine` and `app` sources and tests, merged PRs #58 to #129, open issues and PRs | First version of this document and ADRs 0001 to 0014; filed #140 to #143 |
+| 2026-12-17 | `c2fd55e` | Whole repo: specs, build, CI, tools, all `engine` and `app` sources and tests, merged PRs #58 to #129 and #115, open issues and PRs | First version of this document and ADRs 0001 to 0014; filed #140 to #143 |
