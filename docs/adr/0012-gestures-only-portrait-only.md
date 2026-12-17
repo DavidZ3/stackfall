@@ -1,7 +1,11 @@
 # 0012. Gestures only and portrait only (personal build)
 
-Status: Accepted by the owner (#27, PLAN.md "Controls" and M5). Not yet fully implemented: the button
-row and the control-scheme setting are removed by #117; portrait is not yet locked by any issue.
+Status: Accepted
+
+References: owner decision #27, PLAN.md "Controls" and M5.
+
+Implementation: not complete. The button row and the control-scheme setting are removed by #117;
+portrait is not yet locked by any issue.
 
 ## Context
 

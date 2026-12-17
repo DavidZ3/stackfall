@@ -1,6 +1,8 @@
 # 0005. Pure, tested geometry helpers extracted from composables
 
-Status: Accepted (practice since #21 and #22; implemented across `game/*.kt`)
+Status: Accepted
+
+References: practice since #21 and #22. Implemented across `game/*.kt`.
 
 ## Context
 
@@ -26,7 +28,9 @@ A few pixel tests on the emulator (`LineFlashRenderTest`) check that the composa
   as a whole, but need golden images, a new dependency or the emulator, and say little about which
   number was wrong.
 - **Test through the Compose semantics tree.** A `Canvas` exposes no semantics for what it draws.
-- **No tests for drawing.** Fast to write, and bugs show up only when the owner plays.
+- **No automated tests for drawing; check by eye on the emulator.** No test code to maintain, and
+  the owner sees the real result. But each check costs an emulator turn, a reviewer cannot mutate a
+  screenshot, and regressions (a swapped axis, an off-by-one row) appear only when someone looks.
 
 ## Consequences
 

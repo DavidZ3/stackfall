@@ -1,6 +1,8 @@
 # 0007. Game events as a `SharedFlow` consumed by one collector
 
-Status: Accepted (PLAN.md decision 3, APP.md sections 3 and 9, #30, #31)
+Status: Accepted
+
+References: PLAN.md decision 3, APP.md sections 3 and 9, #30, #31.
 
 ## Context
 
@@ -29,6 +31,9 @@ submitting a score at game over. The snapshot only shows the result, not what ha
   listens, but then the first collector takes each event and a second consumer would steal events.
 - **One collector per consumer.** Simple to add, but the dispatch order between consumers is
   undefined and each consumer needs its own lifecycle handling.
+- **`MutableSharedFlow(replay = n)`.** Fixes the dropped early events (a late collector gets the last
+  n), but a collector that restarts (screen re-entered) would replay old events and play their
+  sounds and haptics twice; a small replay would need de-duplication, so it is not used.
 
 ## Consequences
 

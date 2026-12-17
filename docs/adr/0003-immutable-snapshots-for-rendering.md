@@ -1,6 +1,8 @@
 # 0003. Immutable snapshots for rendering
 
-Status: Accepted (PLAN.md decision 4, ENGINE.md section 14; implemented in `GameSnapshot.kt`, `Board.kt`)
+Status: Accepted
+
+References: PLAN.md decision 4, ENGINE.md section 14. Implemented in `GameSnapshot.kt`, `Board.kt`.
 
 ## Context
 

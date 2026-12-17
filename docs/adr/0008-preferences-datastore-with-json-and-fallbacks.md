@@ -1,6 +1,10 @@
 # 0008. One Preferences DataStore, JSON via kotlinx.serialization, fallback on bad data
 
-Status: Accepted (APP.md section 10; repositories from #104, #105, #106 implemented, not yet wired into the UI)
+Status: Accepted
+
+References: APP.md section 10, #104, #105, #106.
+
+Implementation: the repositories exist and are tested; nothing in the UI uses them yet (#32 to #36, #57).
 
 ## Context
 

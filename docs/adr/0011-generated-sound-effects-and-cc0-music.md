@@ -1,6 +1,8 @@
 # 0011. Generated original sound effects and CC0 music
 
-Status: Accepted (PLAN.md "Identity and ground rules", docs/ASSETS.md, #107, #119)
+Status: Accepted
+
+References: PLAN.md "Identity and ground rules", docs/ASSETS.md, #107, #119.
 
 ## Context
 
@@ -24,7 +26,9 @@ The project has no sound designer, and assets must be reproducible and reviewabl
   and provenance to track.
 - **Generate music too.** Fully original, but writing a listenable looping chiptune generator is a
   project of its own.
-- **The genre's folk-tune theme.** Recognizable, and exactly the trade dress the identity rules avoid.
+- **The genre's famous folk-tune theme (in a new arrangement).** The melody itself is public domain
+  and instantly recognizable, which is the point of using it; but it is so tied to the original game
+  that it reads as its trade dress, which PLAN.md's identity rules avoid even for a personal build.
 
 ## Consequences
 

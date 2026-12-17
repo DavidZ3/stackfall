@@ -1,6 +1,8 @@
 # 0009. No dependency injection framework; manual construction
 
-Status: Accepted (APP.md section 1)
+Status: Accepted
+
+References: APP.md section 1.
 
 ## Context
 

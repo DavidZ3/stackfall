@@ -1,6 +1,8 @@
 # 0004. Compose `Canvas` for the playfield, Compose for everything else
 
-Status: Accepted (PLAN.md "Tech stack", APP.md section 4; implemented in `Playfield.kt`, `PiecePreview.kt`, `BlockPainter.kt`)
+Status: Accepted
+
+References: PLAN.md "Tech stack", APP.md section 4. Implemented in `Playfield.kt`, `PiecePreview.kt`, `BlockPainter.kt`.
 
 ## Context
 
@@ -22,7 +24,9 @@ centralized in `DrawScope.drawBlock` and `DrawScope.drawGhost` (`BlockPainter.kt
   well is at most 200 blocks (two rounded rects each) plus grid lines per frame, which does not need it.
 - **A game engine (libGDX, Godot, Unity, Korge).** Brings loops, audio and sprites, but a large
   dependency, a different build and test story, and nothing the genre needs that Compose lacks.
-- **OpenGL directly.** Maximum control, far more code, no benefit at this scale.
+- **OpenGL ES directly (`GLSurfaceView`).** GPU batching, shaders for glow or particle effects,
+  and a render thread; costs a renderer, shader and texture management, a second thread, and the
+  loss of Compose testing and semantics, for a scene that Compose draws in well under a frame.
 
 ## Consequences
 

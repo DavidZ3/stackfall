@@ -1,6 +1,8 @@
 # 0002. Fixed 1 ms timestep, driven by the Compose frame clock from a ViewModel
 
-Status: Accepted (PLAN.md decisions 1 and 2, APP.md section 3, issues #19 and #20)
+Status: Accepted
+
+References: PLAN.md decisions 1 and 2, APP.md section 3, issues #19 and #20.
 
 ## Context
 

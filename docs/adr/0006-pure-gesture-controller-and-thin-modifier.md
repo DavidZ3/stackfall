@@ -1,6 +1,8 @@
 # 0006. Gesture recognition as a pure `GestureController` plus a thin modifier
 
-Status: Accepted (PLAN.md "Risks", APP.md section 8, issues #28, #55, #81)
+Status: Accepted
+
+References: PLAN.md "Risks", APP.md section 8, issues #28, #55, #81.
 
 ## Context
 

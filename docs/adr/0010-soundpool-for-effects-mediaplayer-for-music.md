@@ -1,6 +1,10 @@
 # 0010. `SoundPool` for sound effects, `MediaPlayer` for music
 
-Status: Accepted. `SoundEffects` is implemented (#107) but not wired into the screen (#39); `Music` is #118.
+Status: Accepted
+
+References: APP.md section 9, #107, #39, #118.
+
+Implementation: `SoundEffects` exists (#107) but is not wired into the screen (#39); `Music` is #118.
 
 ## Context
 
@@ -24,7 +28,9 @@ Effects are eight short WAVs that must start within a frame of the event, someti
   or a mixer to write and test for eight blips.
 - **ExoPlayer/Media3 for music.** Better streaming and gapless playlists; a large dependency for one
   local looping file.
-- **`SoundPool` for music too.** Not meant for long files (size limit, decoded into memory).
+- **`SoundPool` for music too.** One audio object and one lifecycle to manage. But `SoundPool`
+  decodes each sample fully into memory and is limited to short clips (about 1 MB of decoded audio
+  per sample on many devices), and it has no pause-and-resume-at-position for a long track.
 
 ## Consequences
 

@@ -29,7 +29,7 @@ the same PR (or before it) that supersedes the old one; the reviewer checks for 
 ## Adding an ADR
 
 1. Take the next free number and a short kebab-case title: `NNNN-title.md` (four digits).
-2. Use the sections below. Name real alternatives and their honest trade-offs, and point at the
+2. Use the sections below. Keep `Status:` to the state alone and put sources on `References:`. Name real alternatives and their honest trade-offs, and point at the
    files that embody the decision.
 3. Add a row to the index above.
 4. If it replaces an earlier decision, set the old one's status to `Superseded by NNNN` and link
@@ -41,7 +41,11 @@ Template:
 ```markdown
 # NNNN. <Decision in a few words>
 
-Status: Proposed | Accepted | Superseded by NNNN (<issues or PRs>)
+Status: Proposed | Accepted | Superseded by NNNN
+
+References: <spec sections, issues and PRs>
+
+Implementation: <only while the decision is not fully in the code: what is missing and which issue adds it>
 
 ## Context
 

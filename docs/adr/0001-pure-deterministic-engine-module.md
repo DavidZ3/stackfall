@@ -1,6 +1,8 @@
 # 0001. A pure, deterministic engine module separate from Android
 
-Status: Accepted (PLAN.md "Architecture", issue #1; implemented in `:engine`)
+Status: Accepted
+
+References: PLAN.md "Architecture", issue #1. Implemented in `:engine`.
 
 ## Context
 
@@ -28,7 +30,7 @@ inputs: `tick(dtMs, inputs)` and `GameConfig.seed`. ENGINE.md section 1 forbids 
 
 ## Consequences
 
-- The engine suite (`engine/src/test`, about 266 tests at `42803d3`) runs on the JVM in seconds,
+- The engine suite (`engine/src/test`, 266 `@Test` methods at `c2fd55e`) runs on the JVM in seconds,
   with golden values from the spec, text fixtures (`Board.fromText`) and replay tests
   (`GameInputTest.goldenReplayMatchesReferenceModel`, `replayIsDeterministic`).
 - Save/restore can promise an identical continuation (ENGINE.md 15, `SaveRestoreTest`).

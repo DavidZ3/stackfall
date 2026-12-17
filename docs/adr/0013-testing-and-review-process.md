@@ -1,6 +1,8 @@
 # 0013. Testing and review process: spec-first issues, separate reviewers, mutation passes
 
-Status: Accepted (AGENTS.md, REVIEWING.md, PLAN.md "How the work is organized")
+Status: Accepted
+
+References: AGENTS.md, REVIEWING.md, PLAN.md "How the work is organized".
 
 ## Context
 
