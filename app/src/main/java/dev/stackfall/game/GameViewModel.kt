@@ -54,9 +54,11 @@ class GameViewModel(
         publish(game.start().events)
     }
 
-    /** Pauses a PLAYING game. Inputs queued before the pause are dropped (ENGINE.md 14.1). */
+    /**
+     * Pauses a PLAYING game. Inputs queued while paused are dropped (ENGINE.md 14.1); [resume] is
+     * where the inputs queued before the pause are discarded.
+     */
     fun pause() {
-        pending.clear()
         game.pause()
         _state.value = game.snapshot()
     }
