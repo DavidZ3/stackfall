@@ -107,3 +107,13 @@ and an encrypted backup. Losing the upload key means you can no longer publish u
 same app identity.
 
 Never commit the keystore or the passwords.
+
+## Install on your phone
+
+Every CI run on `main` publishes the debug APK as the workflow artifact `stackfall-debug-apk`
+(kept for 30 days). To get the latest build:
+
+1. Open the latest green CI run on `main` in the [Actions tab](https://github.com/DavidZ3/stackfall/actions/workflows/ci.yml?query=branch%3Amain) and download the `stackfall-debug-apk` artifact.
+2. Unzip it to get `app-debug.apk`.
+3. Install it with `adb install -r app-debug.apk`, or copy the file to the phone and open it there
+   (allow installs from unknown sources for your file manager or browser when asked).
