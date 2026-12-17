@@ -285,16 +285,20 @@ class GameViewModelTest {
     }
 
     @Test
-    fun inputIsNotAppliedBeforeTheNextFrame() {
+    fun inputIsNotAppliedBeforeTheNextFrame() = runTest {
         val vm = newViewModel()
+        val received = collectEvents(vm)
         vm.start()
         vm.advanceFrame(0)
+        received.clear()
         val before = vm.state.value
         vm.onInput(Input.HardDrop)
         assertEquals(before, vm.state.value)
+        assertEquals(emptyList<GameEvent>(), received)
 
         vm.advanceFrame(16_000_000L)
         assertEquals(38L, vm.state.value.score)
+        assertEquals(GameEvent.HardDropped(19), received.first())
     }
 
     @Test
