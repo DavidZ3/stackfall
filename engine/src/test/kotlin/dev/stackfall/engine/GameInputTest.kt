@@ -2,6 +2,7 @@ package dev.stackfall.engine
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class GameInputTest {
@@ -595,19 +596,19 @@ class GameInputTest {
         assertEquals(listOf(0, 1, 2, 3), cleared.rows)
         assertEquals(800, cleared.points)
         assertEquals(0, cleared.combo)
-        assertEquals(false, cleared.backToBack)
+        assertFalse(cleared.backToBack)
     }
 
     @Test
     fun linesClearedEventReportsBackToBackQuad() {
-        // ENGINE.md 12: a quad directly after a quad is back-to-back: 800 x 3 / 2 = 1200 at level 1, and the
-        // combo counter goes from -1 to 0, adding no combo points. The restored game starts with back-to-back active.
-        val cleared = quadWithVerticalI(restoredGame(quadBoardText(), backToBack = true)).events
+        // ENGINE.md 12 worked example, second quad: the chain is back-to-back and the combo is live (the first
+        // quad set it to 0). Base 800 x 3 / 2 = 1200, plus combo 1 x 50 x level 1 = 50, so 1250. Combo becomes 1.
+        val cleared = quadWithVerticalI(restoredGame(quadBoardText(), backToBack = true, combo = 0)).events
             .filterIsInstance<GameEvent.LinesCleared>().single()
         assertEquals(listOf(0, 1, 2, 3), cleared.rows)
-        assertEquals(1200, cleared.points)
-        assertEquals(0, cleared.combo)
-        assertEquals(true, cleared.backToBack)
+        assertEquals(1250, cleared.points)
+        assertEquals(1, cleared.combo)
+        assertTrue(cleared.backToBack)
     }
 
     @Test
@@ -634,13 +635,14 @@ class GameInputTest {
         board: String = quadBoardText(),
         lines: Int = 0,
         backToBack: Boolean = false,
+        combo: Int = -1,
     ): Game {
         val base = startedGame().save()
         val saved = base.copy(
             boardText = board,
             lines = lines,
             level = 1,
-            combo = -1,
+            combo = combo,
             backToBack = backToBack,
         )
         return Game.restore(saved).also { it.resume() }

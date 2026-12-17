@@ -37,6 +37,7 @@ class GameGravityHighLevelTest {
         // ENGINE.md 8: level 21 and above behave as level 20. The start level is not capped anywhere in ENGINE.md,
         // so only the gravity clamp is tested: level 25 falls at the level-20 rate, with the same 8 ms and 9 ms timing.
         val game = Game(GameConfig(seed = 42, startLevel = 25)).also { it.start() }
+        assertEquals(25, game.snapshot().level)
         assertEquals(0, game.tick(8).snapshot.active?.y)
         assertEquals(-2, game.tick(1).snapshot.active?.y)
     }
