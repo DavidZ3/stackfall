@@ -14,7 +14,7 @@ class MusicTest {
     fun playsOnlyWhenEnabledResumedPlayingAndFocused() {
         assertEquals(
             true,
-            musicShouldPlay(enabled = true, phase = GameStatus.PLAYING, resumed = true, hasFocus = true),
+            musicShouldPlay(enabled = true, status = GameStatus.PLAYING, resumed = true, hasFocus = true),
         )
     }
 
@@ -22,7 +22,7 @@ class MusicTest {
     fun withoutFocusDoesNotPlayWhilePlaying() {
         assertEquals(
             false,
-            musicShouldPlay(enabled = true, phase = GameStatus.PLAYING, resumed = true, hasFocus = false),
+            musicShouldPlay(enabled = true, status = GameStatus.PLAYING, resumed = true, hasFocus = false),
         )
     }
 
@@ -30,7 +30,7 @@ class MusicTest {
     fun readyDoesNotPlay() {
         assertEquals(
             false,
-            musicShouldPlay(enabled = true, phase = GameStatus.READY, resumed = true, hasFocus = true),
+            musicShouldPlay(enabled = true, status = GameStatus.READY, resumed = true, hasFocus = true),
         )
     }
 
@@ -38,7 +38,7 @@ class MusicTest {
     fun pausedDoesNotPlay() {
         assertEquals(
             false,
-            musicShouldPlay(enabled = true, phase = GameStatus.PAUSED, resumed = true, hasFocus = true),
+            musicShouldPlay(enabled = true, status = GameStatus.PAUSED, resumed = true, hasFocus = true),
         )
     }
 
@@ -46,7 +46,7 @@ class MusicTest {
     fun gameOverDoesNotPlay() {
         assertEquals(
             false,
-            musicShouldPlay(enabled = true, phase = GameStatus.GAME_OVER, resumed = true, hasFocus = true),
+            musicShouldPlay(enabled = true, status = GameStatus.GAME_OVER, resumed = true, hasFocus = true),
         )
     }
 
@@ -54,7 +54,7 @@ class MusicTest {
     fun notResumedDoesNotPlayWhilePlaying() {
         assertEquals(
             false,
-            musicShouldPlay(enabled = true, phase = GameStatus.PLAYING, resumed = false, hasFocus = true),
+            musicShouldPlay(enabled = true, status = GameStatus.PLAYING, resumed = false, hasFocus = true),
         )
     }
 
@@ -62,7 +62,7 @@ class MusicTest {
     fun disabledDoesNotPlayWhilePlaying() {
         assertEquals(
             false,
-            musicShouldPlay(enabled = false, phase = GameStatus.PLAYING, resumed = true, hasFocus = true),
+            musicShouldPlay(enabled = false, status = GameStatus.PLAYING, resumed = true, hasFocus = true),
         )
     }
 

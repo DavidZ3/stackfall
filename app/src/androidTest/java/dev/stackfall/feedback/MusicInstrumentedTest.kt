@@ -38,18 +38,22 @@ class MusicInstrumentedTest {
     @Test
     fun pausedGameStopsPlaybackAndPlayingResumesFromTheSamePosition() {
         onMain { music.update(GameStatus.PLAYING, resumed = true) }
-        awaitOnMain("playback should advance past 100 ms") { music.positionMs >= 100 }
+        awaitOnMain("playback should advance past 300 ms") { music.positionMs >= 300 }
 
         onMain { music.update(GameStatus.PAUSED, resumed = true) }
         assertFalse(onMain { music.isPlaying })
         val pausedAt = onMain { music.positionMs }
-        assertTrue("playback should have advanced before the pause", pausedAt >= 100)
+        assertTrue("playback should have advanced before the pause", pausedAt >= 300)
 
         onMain { music.update(GameStatus.PLAYING, resumed = true) }
         assertTrue(onMain { music.isPlaying })
+        // MediaPlayer reports the position from the audio output, which lags a few tens of
+        // milliseconds right after a start (seen: 107 paused, 85 on the first read after resume).
+        // A restart from the beginning would read about 0 here, far below the tolerance.
+        val resumedAt = onMain { music.positionMs }
         assertTrue(
-            "resumed position ${onMain { music.positionMs }} is earlier than the paused position $pausedAt",
-            onMain { music.positionMs } >= pausedAt,
+            "resumed at $resumedAt ms, paused at $pausedAt ms: playback restarted from earlier than the pause",
+            resumedAt >= pausedAt - RESUME_LATENCY_TOLERANCE_MS,
         )
     }
 
@@ -103,6 +107,21 @@ class MusicInstrumentedTest {
     }
 
     @Test
+    fun focusIsHeldWhilePlayingAndGivenUpWhenPausedOrReleased() {
+        onMain { music.update(GameStatus.PLAYING, resumed = true) }
+        assertTrue(onMain { music.holdsFocus })
+
+        onMain { music.update(GameStatus.PAUSED, resumed = true) }
+        assertFalse(onMain { music.holdsFocus })
+
+        onMain { music.update(GameStatus.PLAYING, resumed = true) }
+        assertTrue(onMain { music.holdsFocus })
+
+        onMain { music.release() }
+        assertFalse(onMain { music.holdsFocus })
+    }
+
+    @Test
     fun releaseTwiceAndUpdateAfterReleaseDoNotThrow() {
         onMain { music.update(GameStatus.PLAYING, resumed = true) }
         onMain { music.release() }
@@ -131,5 +150,6 @@ class MusicInstrumentedTest {
     private companion object {
         const val TIMEOUT_MS = 5_000L
         const val POLL_MS = 20L
+        const val RESUME_LATENCY_TOLERANCE_MS = 100
     }
 }

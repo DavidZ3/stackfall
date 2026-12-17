@@ -12,8 +12,8 @@ import dev.stackfall.engine.GameStatus
  * Whether the background music plays: the music setting is on, the screen is at least RESUMED,
  * the game is PLAYING and this app holds the audio focus. See APP.md section 9.
  */
-internal fun musicShouldPlay(enabled: Boolean, phase: GameStatus, resumed: Boolean, hasFocus: Boolean): Boolean =
-    enabled && resumed && phase == GameStatus.PLAYING && hasFocus
+internal fun musicShouldPlay(enabled: Boolean, status: GameStatus, resumed: Boolean, hasFocus: Boolean): Boolean =
+    enabled && resumed && status == GameStatus.PLAYING && hasFocus
 
 /**
  * Plays the level 1 track on a looping [MediaPlayer], and only while this app holds the audio focus
@@ -44,6 +44,10 @@ class Music(context: Context) {
     /** True while the track is playing. */
     internal val isPlaying: Boolean
         get() = player?.isPlaying == true
+
+    /** True while this instance holds an audio focus request. */
+    internal val holdsFocus: Boolean
+        get() = focusRequested
 
     /** Playback position in milliseconds, or 0 after [release]. */
     internal val positionMs: Int
