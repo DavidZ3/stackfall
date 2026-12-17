@@ -134,9 +134,9 @@ cd /c/dev/stackfall && git fetch origin main <branch>
 git worktree add --detach ../stackfall-review-<pr> origin/<branch>     # PR head
 git worktree add --detach ../stackfall-review-<pr>-main origin/main   # baseline
 # Create local.properties in both worktrees first (AGENTS.md section 2), then for each tree:
-cd ../stackfall-review-<pr> && ./gradlew :engine:pitest && tools/pit_summary.sh > ../pit-pr.txt
-cd ../stackfall-review-<pr>-main && ./gradlew :engine:pitest && tools/pit_summary.sh > ../pit-main.txt
-cd .. && diff pit-main.txt pit-pr.txt
+cd ../stackfall-review-<pr> && ./gradlew :engine:pitest && tools/pit_summary.sh > build/pit-pr.txt
+cd ../stackfall-review-<pr>-main && ./gradlew :engine:pitest && tools/pit_summary.sh > build/pit-main.txt
+diff ../stackfall-review-<pr>-main/build/pit-main.txt ../stackfall-review-<pr>/build/pit-pr.txt
 ```
 
 - Diff the two survivor lists, not only the score. Each new `SURVIVED` or `NO_COVERAGE` line on the
@@ -144,6 +144,9 @@ cd .. && diff pit-main.txt pit-pr.txt
   equivalent.
 - Line numbers in the lists can shift when the PR edits a file. Match new survivors against
   `git diff origin/main -U0 -- engine/src/main` to see whether they sit in changed lines.
+- A branch cut before #134 has no `pitest` task ("task 'pitest' not found"): ask the implementer to
+  rebase onto origin/main first, or run the PR side on the rebased branch yourself. Outputs go in each
+  worktree's `build/`, never in shared `C:\dev`, so parallel reviewers do not overwrite each other.
 - Lines reported inside inlined stdlib functions are not file lines (see docs/MUTATION.md).
 - Keep the scratch `pit-*.txt` files in your review worktree folder or remove them afterwards.
 - Remove both worktrees when done: `git -C /c/dev/stackfall worktree remove --force ../stackfall-review-<pr>-main`.
