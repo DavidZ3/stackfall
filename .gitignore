@@ -11,6 +11,7 @@ captures/
 local.properties
 *.keystore
 *.jks
+!app/debug.keystore
 keystore.properties
 
 # IDE

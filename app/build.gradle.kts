@@ -35,6 +35,13 @@ android {
     }
 
     signingConfigs {
+        // Committed debug key so every debug APK (CI and local) carries the same certificate.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val storePath = signingValue("storeFile", "SIGNING_STORE_FILE")
             if (storePath != null) {
