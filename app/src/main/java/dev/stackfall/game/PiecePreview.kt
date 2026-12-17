@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import dev.stackfall.engine.PieceType
 import dev.stackfall.engine.Rotation
@@ -16,11 +17,26 @@ import dev.stackfall.ui.theme.Palette
 @Composable
 fun PiecePreview(type: PieceType?, palette: Palette, dimmed: Boolean, modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        if (type == null) return@Canvas
-        val color = previewColor(palette.pieces.getValue(type), dimmed)
-        val cellSize = size.minDimension / 4f
-        previewCellOrigins(type, size.minDimension).forEach { drawBlock(it.x, it.y, cellSize, color) }
+        previewBlocks(type, size, palette, dimmed).forEach {
+            drawBlock(it.origin.x, it.origin.y, it.cellSize, it.color)
+        }
     }
+}
+
+/** One block of a preview to draw: its top-left screen position, its edge length and its fill color. */
+internal data class PreviewBlock(val origin: Offset, val cellSize: Float, val color: Color)
+
+/**
+ * Every block of a [PiecePreview] of [type] in an area of [size], in draw order. The piece is
+ * centered in the square whose side is the short side of [size], and each cell is a quarter of that
+ * square. `null` gives no blocks.
+ */
+internal fun previewBlocks(type: PieceType?, size: Size, palette: Palette, dimmed: Boolean): List<PreviewBlock> {
+    if (type == null) return emptyList()
+    val square = size.minDimension
+    val color = previewColor(palette.pieces.getValue(type), dimmed)
+    val cellSize = square / 4f
+    return previewCellOrigins(type, square).map { PreviewBlock(it, cellSize, color) }
 }
 
 /** The fill color of a preview: [base] as is, or at [DIMMED_ALPHA] when [dimmed]. */
