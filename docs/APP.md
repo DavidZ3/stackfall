@@ -19,7 +19,7 @@ Game rules live in `:engine` and are specified in [ENGINE.md](ENGINE.md).
 | `dev.stackfall.ui.theme` | `Theme.kt` (Material theme), `Palette.kt` (game colors, section 5) |
 | `dev.stackfall.game` | `GameViewModel`, `GameScreen`, `Playfield`, `PiecePreview`, `Hud`, `BlockPainter`, `PauseOverlay`, `GameOverOverlay` |
 | `dev.stackfall.input` | `GestureController` (pure Kotlin), `GestureModifier.kt` |
-| `dev.stackfall.feedback` | `Haptics`, `SoundEffects` |
+| `dev.stackfall.feedback` | `Haptics`, `SoundEffects`, `Music` |
 | `dev.stackfall.data` | `DataStore.kt`, `GameSettings`, `SettingsRepository`, `HighScore`, `HighScoreStore`, `HighScoreRepository`, `SavedGameRepository` |
 | `dev.stackfall.nav` | `StackfallNavHost`, `Routes` |
 | `dev.stackfall.ui.menu`, `.ui.scores`, `.ui.settings` | One screen each |
@@ -127,7 +127,7 @@ data class Palette(
 )
 ```
 
-`Palette.kt` defines `val DuskPalette` (default, dark) and, from M5, `val PaperPalette` (light).
+`Palette.kt` defines `val DuskPalette` (default, dark) and, only if #40 is kept (pending owner decision), `val PaperPalette` (light).
 
 | Key | Dusk | Paper |
 |---|---|---|
@@ -153,17 +153,33 @@ Column(fillMaxSize, background = palette.background, padding 8.dp, verticalArran
  ├─ Row(fillMaxWidth, height 60.dp, spacedBy 8.dp, verticalAlignment = Alignment.Bottom)   the top bar, testTag "topBar"
  │   ├─ Column(width 44.dp)     "HOLD" label (textMuted, 10.sp) + PiecePreview(hold, dimmed = !holdAvailable), fillMaxWidth, square
  │   ├─ Hud(Modifier.weight(1f))
- │   └─ Column                  "NEXT" label + Row(spacedBy 4.dp, verticalAlignment = Alignment.Bottom) of the first
- │                              3 next pieces: PiecePreview 44.dp, 30.dp, 30.dp (square)
- └─ Playfield                   weight(1f).fillMaxWidth().wrapContentWidth(CenterHorizontally)
-                                .aspectRatio(0.5f, matchHeightConstraintsFirst = true), testTag "playfield"
+ │   ├─ Column                  "NEXT" label + Row(spacedBy 4.dp, verticalAlignment = Alignment.Bottom) of the first
+ │   │                          3 next pieces: PiecePreview 44.dp, 30.dp, 30.dp (square)
+ │   └─ Pause button (#33)      last child, after the NEXT column: Box 40.dp square, glyph "II" (palette.text, 18.sp),
+ │                              testTag "pauseButton", contentDescription "Pause", clickable { viewModel.pause() }
+ └─ Box(Modifier.weight(1f).fillMaxWidth().testTag(GESTURE_AREA_TAG).gameGestures(...),
+        contentAlignment = Alignment.Center)                                  the gesture area (#117)
+     └─ Playfield               aspectRatio(0.5f, matchHeightConstraintsFirst = true), testTag "playfield",
+                                Modifier.onSizeChanged { cellPx = it.width / 10f }
 ```
 
 The outer Column also applies `Modifier.safeDrawingPadding()` so nothing sits under the system bars.
 The board gets all the space below the top bar: the full height, or the full width when the
 screen is too narrow for a 1:2 rectangle of that height (`aspectRatio` falls back to the width
 constraint). On a Pixel 8 that is about 377 dp wide. Only 3 of the 5 next pieces are shown.
-The pause button (#33) is added at the end of the top bar.
+
+The gesture area is the Box that wraps the Playfield, so the whole area under the top bar takes
+swipes and taps, not only the well itself (section 8 says how `widthPx` and `cellPx` are measured).
+`GESTURE_AREA_TAG` is `"gestureArea"` (`internal const val` in `GameScreen.kt`).
+
+Overlays: `PauseOverlay` (#33) and `GameOverOverlay` (#34) are full-screen and drawn over the
+whole screen, consuming all touches. Paused: `PauseOverlay` with three buttons ("Resume",
+"Restart", "Quit to menu"); it also appears when the activity is paused (auto-pause) and when
+Back is pressed while playing. "Quit to menu" keeps the saved game (#57), so the menu offers
+Continue; game over, "Restart" and "Play" clear it. `GameOverOverlay` has testTag
+`"gameOverOverlay"` and the buttons "Play again" and "Menu". While the game status is `PLAYING`
+the screen is kept on (`Modifier.keepScreenOn()` or `FLAG_KEEP_SCREEN_ON`, tied to the status and
+cleared when paused, game over or when the screen leaves).
 
 `Hud`: three labeled values ("SCORE", "LEVEL", "LINES") spread evenly, label in `textMuted` 10.sp, value in
 `text` 18.sp, monospaced digits (`fontFeatureSettings = "tnum"`).
@@ -204,10 +220,10 @@ Construction: `require(widthPx >= 1f && cellWidthPx >= 1f && density > 0f)`. (At
 cell, because a smaller step can be lost to float rounding when added to a screen coordinate, and
 the horizontal step loop would never end.)
 
-What the sizes are: `widthPx` is the width of the whole gesture area (the middle Row: hold column,
-well, next column), used only for the tap's left-third rule. `cellWidthPx` is the width of one
-cell of the **well** (measured well width / 10), so dragging by one drawn cell moves the piece one
-column.
+What the sizes are: `widthPx` is the width of the whole gesture area (the Box that wraps the
+Playfield, section 6, which spans the screen width inside the padding), used only for the tap's
+left-third rule. `cellWidthPx` is the width of one cell of the **well** (measured well width / 10,
+from the Playfield's `onSizeChanged`), so dragging by one drawn cell moves the piece one column.
 
 - `onDown`: remember start point and time, `anchorX = x`, `axis = UNDECIDED`,
   `softDropping = false`, clear velocity samples, add a sample. Returns empty.
@@ -245,7 +261,8 @@ because the cell size changed or the screen left), it calls the controller's `on
 `finally`, so a held soft drop is always released.
 `GameScreen` measures the well with `Modifier.onSizeChanged { cellPx = it.width / 10f }` on the
 Playfield call site (state `var cellPx by remember { mutableFloatStateOf(0f) }`) and applies
-`Modifier.gameGestures(cellPx, viewModel::onInput)` to the middle Row.
+`Modifier.gameGestures(cellPx, viewModel::onInput)` to the Box that wraps the Playfield
+(`Box(Modifier.weight(1f).fillMaxWidth().testTag(GESTURE_AREA_TAG).gameGestures(...), contentAlignment = Alignment.Center)`).
 
 ## 9. Feedback (haptics and sound)
 

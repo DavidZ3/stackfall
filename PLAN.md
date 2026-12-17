@@ -10,8 +10,8 @@ not, and its owners actively enforce their trademark and trade dress, especially
 app stores. So:
 
 - Original name (Stackfall, a working title) everywhere: app name, package, icon, store text.
-- Original look: our own palette and block style, not the classic per-piece colors.
-- Original audio: our own sound effects; no folk-tune theme music.
+- Look: our own palette and block style, but the classic per-piece colors are used (owner decision: this is a personal build).
+- Audio: our own generated sound effects; the music is a CC0 chiptune track (see docs/ASSETS.md), not a folk-tune theme.
 - In code, the pieces are just `Piece` / `PieceType` (I, O, T, S, Z, J, L as shape names).
 
 ## Tech stack
@@ -23,7 +23,7 @@ app stores. So:
 | Game loop | Coroutine driven by `withFrameNanos` | Syncs to display vsync, stops automatically when the screen is not visible |
 | State | `ViewModel` + `StateFlow` of immutable snapshots | Survives rotation; one-way data flow |
 | Persistence | Jetpack DataStore | Settings and high scores |
-| Audio | `SoundPool` | Low-latency short effects |
+| Audio | `SoundPool` for effects, `MediaPlayer` for the looping music | Low-latency short effects; one streamed music track |
 | Build | Gradle Kotlin DSL + version catalog | Current Android standard |
 | Tests | JUnit 5 / kotlin.test for the engine, Compose UI test for a smoke test | Engine logic is where the bugs live |
 | SDK | minSdk 26, compile SDK 37.2 (required by the Compose libraries), target SDK 36 | Covers ~all active devices; meets Play target rules |
@@ -51,8 +51,8 @@ stackfall/
   app/               Android application
     GameViewModel    owns Game, runs the frame loop, exposes StateFlow<GameSnapshot>
     ui/              GameScreen (Canvas), MenuScreen, PauseOverlay, GameOverScreen, Settings
-    input/           touch gestures and on-screen buttons -> engine Input
-    audio/, haptics/ react to engine events (LineClear, Lock, LevelUp, GameOver)
+    input/           touch gestures -> engine Input
+    feedback/        haptics, sound effects and music react to engine events (LineClear, Lock, LevelUp, GameOver)
     data/            DataStore repositories for settings and scores
 ```
 
@@ -90,7 +90,7 @@ Key design decisions:
 
 ## Controls
 
-Default is gesture-based with an option for on-screen buttons:
+Gestures only (owner decision, issue #27; there are no on-screen buttons and no control-scheme setting):
 
 - Drag horizontally: move one column per cell-width dragged.
 - Tap: rotate clockwise (tap left third of the screen: counter-clockwise).
@@ -133,11 +133,11 @@ source of truth for what is left; this table is the summary.
 |---|---|---|
 | M0 | Scaffold | Gradle project with `:engine` and `:app`, blank Compose screen runs on emulator/phone, one engine test passes, GitHub Actions runs `test` + `assembleDebug` |
 | M1 | Engine core (test-first) | Spawn, move, rotate with kicks, gravity, lock delay, line clear, bag, hold, scoring, game over: all covered by unit tests |
-| M2 | Playable | Canvas renders well, active piece, ghost, next queue, hold, score; simple buttons drive it; a full game is playable on a phone |
+| M2 | Playable | Canvas renders well, active piece, ghost, next queue, hold, score; a full game is playable on a phone (the early on-screen buttons were removed later, see Controls) |
 | M3 | Feel | Gesture controls, DAS/ARR tuning, line-clear animation, haptics |
-| M4 | Game shell | Main menu, pause/resume, game over screen, high scores, settings (controls, haptics, sound, ghost on/off) |
-| M5 | Polish | Sound effects, color themes, app icon, splash, dark mode, tablet/landscape layout |
-| M6 | Release | R8 minified signed release build, APK published on GitHub Releases; Play Store listing optional |
+| M4 | Game shell | Main menu, pause/resume, game over screen, high scores, settings (haptics, sound, music, ghost on/off, DAS and ARR sliders; no controls section) |
+| M5 | Polish | Sound effects, music, app icon, splash; portrait only (no tablet or landscape layout). Color themes and dark mode (#40) and the accessibility pass (#43) are pending owner decision |
+| M6 | Release | Sideloaded debug APK from the rolling "Latest build" prerelease (#122, #124, #125). A Play Store listing (#47), a signed R8 release build (#46) and the upload keystore (#56) are pending owner decision |
 
 Stretch goals after v1: T-spin detection and scoring, Sprint (40 lines, timed) and Zen
 modes, replays from input logs, controller support, statistics screen.
@@ -148,7 +148,7 @@ modes, replays from input logs, controller support, statistics screen.
   Mitigation: engine-owned timing, frame-synced loop, tunable DAS/ARR/lock delay in
   settings, test on a real phone early (end of M2).
 - **Gesture ambiguity** (tap vs. drag vs. flick). Mitigation: explicit thresholds in
-  one `GestureController`, unit-tested with synthetic touch sequences; buttons as fallback.
+  one `GestureController`, unit-tested with synthetic touch sequences, plus DAS/ARR sliders in settings.
 - **Frame drops from Compose recomposition.** Mitigation: draw the well in a single
   `Canvas` reading the snapshot inside the draw phase, so only drawing reruns each frame.
 - **Trademark trouble on publishing.** Mitigation: the identity rules above.
@@ -158,5 +158,13 @@ modes, replays from input logs, controller support, statistics screen.
 Tracked as `decision` issues:
 
 - Final name, Stackfall is a placeholder ([#38](https://github.com/DavidZ3/stackfall/issues/38)).
-- Gestures or buttons as the default control scheme ([#27](https://github.com/DavidZ3/stackfall/issues/27)).
-- Personal sideload only, or a Play Store release ([#47](https://github.com/DavidZ3/stackfall/issues/47)).
+- Decided: gestures only, no buttons ([#27](https://github.com/DavidZ3/stackfall/issues/27)).
+- Personal sideload only, or a Play Store release ([#47](https://github.com/DavidZ3/stackfall/issues/47)). Pending owner decision; until then distribution is the sideloaded debug APK from the rolling prerelease.
+
+## Pending owner decision
+
+These issues stay open but are not scheduled until the owner decides (personal build direction):
+
+- #40 Paper (light) theme and theme setting: only built if kept. The Settings screen (#36) gets a Theme section only then.
+- #43 Accessibility pass.
+- #46 Signed APKs on GitHub Releases, #56 upload keystore, #47 Play Store decision: distribution today is the sideloaded debug APK from the rolling "Latest build" prerelease (#125, with the shared debug key from #124).
