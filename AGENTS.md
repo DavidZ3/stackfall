@@ -69,38 +69,70 @@ Run the app only when the issue's **Verify** section asks for it. The AVD `Pixel
 exists once issue #2 is closed (it is a dependency of every issue that needs it).
 `adb` and `emulator` are not on PATH; use the full paths below.
 
-Two emulator slots are shared by all agents, each taken in turns with its own lock directory
-(slot 1: `/c/dev/.emulator-lock`, `emulator-5554`; slot 2: `/c/dev/.emulator-lock-2`,
-`emulator-5556`). `tools/emulator_slot.sh` picks whichever slot is free, boots its emulator if
-needed, and exports `ANDROID_SERIAL`, `EMU_SLOT` and `ADB` (Git Bash, from your worktree root):
+Up to three emulator slots are shared by all agents, each taken in turns with its own lock
+directory: slot 1 `/c/dev/.emulator-lock` (`emulator-5554`), slot 2 `/c/dev/.emulator-lock-2`
+(`emulator-5556`), slot 3 `/c/dev/.emulator-lock-3` (`emulator-5558`). `tools/emulator_slot.sh`
+(Git Bash, run from your worktree root) takes whichever slot is free, boots its emulator if
+needed, and prints `SLOT=<k> SERIAL=<serial>` as the last line of its output. Use `<owner>` =
+`issue-<number>` (no spaces). **Every `adb`, `installDebug` and `connectedDebugAndroidTest` call
+must carry the serial** (`ANDROID_SERIAL=<serial>` or `adb -s <serial>`), because the other
+slots belong to other agents. Never use the old snippet (one lock, no serial): it would run
+tests on a slot someone else holds.
+
+Your shell does not persist between Bash tool calls, so use one of these two patterns.
+
+Pattern A, separate calls (preferred; works across tool calls and tool timeouts):
 
 ```bash
-source tools/emulator_slot.sh acquire issue-<number> || exit 1   # waits up to 90 minutes for a free slot
-./gradlew installDebug                                         # only the acquired device: ANDROID_SERIAL is set
-"$ADB" shell am start -n dev.stackfall/.MainActivity
+# call 1 (waits for a slot; run it with run_in_background if both slots may be busy, because
+# the wait can take 90 minutes and a foreground Bash call times out after 10 minutes)
+bash tools/emulator_slot.sh acquire issue-<number>      # last line: SLOT=2 SERIAL=emulator-5556
+# calls 2..n: always pass the serial you were given
+SERIAL=emulator-5556; ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb"
+ANDROID_SERIAL=$SERIAL ./gradlew installDebug
+"$ADB" -s $SERIAL shell am start -n dev.stackfall/.MainActivity
 mkdir -p build/screenshots
-"$ADB" exec-out screencap -p > build/screenshots/<name>.png    # then open the PNG and look at it
-bash tools/emulator_slot.sh release                            # release the lock as soon as you are done
+"$ADB" -s $SERIAL exec-out screencap -p > build/screenshots/<name>.png   # then open the PNG
+ANDROID_SERIAL=$SERIAL ./gradlew :app:connectedDebugAndroidTest
+# last call, also after a failure
+bash tools/emulator_slot.sh release 2 issue-<number>    # <slot> <owner>
 ```
 
-- Never call `adb` without `-s`/`ANDROID_SERIAL` and never run a task that targets every device:
-  the other slot belongs to another agent. `"$ADB"` honours `ANDROID_SERIAL`.
-- Hold the lock for every emulator step (install, instrumented tests, screenshots) and release it
-  right after, even when a step failed. Batch your emulator work to keep your turn short.
-- Never start an emulator yourself and never `emu kill` a slot you do not hold: leave the emulators
-  running for the next agent. (The owner shuts them down.) If the emulator of the slot you hold is
-  wedged (adb shows `offline` for over a minute), you may `"$ADB" emu kill` it, then `release` and
-  `acquire` again (the script boots whatever emulator is missing).
-- `acquire` returns non-zero after 90 minutes without a free slot: then stop, say so in the PR, and
-  report it. It also returns non-zero if the emulator does not boot within 10 minutes; the lock is
-  then still yours, so run `release`.
-- Slot 2 uses its own AVD `Pixel_8_API_36_b` (a copy of the config of `Pixel_8_API_36`, created by
-  the script on first use; the first boot is slower because the data partition is built).
-- When an issue says `adb ...`, it means `"$ADB" ...` as above.
+Pattern B, everything in one Bash call (the trap releases the slot even when a step fails):
+
+```bash
+source tools/emulator_slot.sh acquire issue-<number> || { echo "no slot"; exit 1; }
+trap 'bash tools/emulator_slot.sh release "$EMU_SLOT" issue-<number>' EXIT
+./gradlew installDebug                  # ANDROID_SERIAL, EMU_SLOT and ADB are exported by `source`
+"$ADB" shell am start -n dev.stackfall/.MainActivity
+```
+
+Rules:
+- `acquire` is safe to repeat: the same owner gets the slot it already holds, so a short polling
+  loop also works (`EMU_GIVE_UP_SECONDS=240 bash tools/emulator_slot.sh acquire ...`, repeat while
+  the status is 3). Status 3 means no free slot in time (after 90 minutes by default: stop, say so
+  in the PR, and report it); status 4 means the emulator did not boot in 10 minutes (the lock is
+  already released). While waiting it prints each busy slot's owner line once a minute.
+- `release` only removes the lock if its owner file names your owner. Release right after your last
+  emulator step, even when a step failed. The emulator keeps running for the next agent (booting
+  costs minutes); the owner shuts the emulators down.
+- Stale locks: if a lock's owner file (`cat /c/dev/.emulator-lock*/owner`) is older than 2 hours,
+  report it to the orchestrator in your reply. Never remove another agent's lock yourself. The
+  script never breaks locks automatically.
+- Never start an emulator yourself and never `emu kill` a slot you do not hold. If the emulator of
+  the slot you hold is wedged (adb shows `offline` for over a minute), you may
+  `"$ADB" -s <serial> emu kill` it, then `release` and `acquire` again (the script boots whatever
+  emulator is missing).
+- Slots 2 and 3 use their own AVDs `Pixel_8_API_36_b` and `Pixel_8_API_36_c`, which the script
+  creates on first use by copying the `config.ini` of `Pixel_8_API_36` (avdmanager is not
+  installed; one writable AVD cannot run twice). The copy is never refreshed: after changing the
+  base AVD, delete `~/.android/avd/Pixel_8_API_36_b.*` and `..._c.*`. The first boot of a new AVD
+  is slower (data partition is built, about 3 minutes).
+- When an issue says `adb ...`, it means `"$ADB" -s <serial> ...` as above.
 - Screenshots go in `build/screenshots/` (gitignored). Never commit them. Describe what you saw
   in the PR body.
-- Instrumented tests: `./gradlew :app:connectedDebugAndroidTest` (while holding a slot; it runs only on
-  `$ANDROID_SERIAL`).
+- Instrumented tests: `ANDROID_SERIAL=<serial> ./gradlew :app:connectedDebugAndroidTest` (while holding
+  that slot; without the serial Gradle runs on every connected device).
 - If the emulator will not start (for example the AVD is missing), say so in the PR and stop
   short of claiming the UI was checked.
 - A cold boot takes about 2 to 3 minutes (rendering is in software). After `am start`, wait about
