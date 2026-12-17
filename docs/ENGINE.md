@@ -601,6 +601,24 @@ the randomizer and queue).
 - `Game.restore(saved)` (companion): builds a game from `saved.config` and the board, then
   restores the randomizer, queue, hold slot, scoring, lock delay, active piece, gravity
   accumulator, `lowestY` and `elapsedMs` from `saved`. Its status is PAUSED.
+- Validation: `restore` throws `IllegalArgumentException` before building anything when `saved`
+  is inconsistent, so a bad stored game is refused instead of crashing the first `tick`
+  (the app treats the exception as "no saved game"). The rules, all inclusive ranges:
+
+  | Field | Valid |
+  |---|---|
+  | `active` | not null (a saved game is always PLAYING or PAUSED, which always has a piece), and every cell of it is inside the 10 x 40 board and free |
+  | `level` | 1 or more |
+  | `lines` | 0 or more |
+  | `score` | 0 or more |
+  | `combo` | -1 or more (-1 means no combo) |
+  | `lockResets` | 0 or more |
+  | `lockTimerMs` | 0 or more |
+  | `gravityAccumulator` | finite (not NaN, not infinite) and 0.0 or more |
+  | `elapsedMs` | 0 or more |
+
+  The board text, `config.previewSize` (preview must be non-empty) and `bagRemaining` (at most
+  seven pieces, no duplicates) are rejected by their own parsers as before.
 - Not saved: held keys. A restored game has no direction held for auto-shift and soft drop
   released (the app releases its inputs before saving, and a resumed player presses again).
 - Contract: for any game in PLAYING or PAUSED with nothing held, `restore(save())` has an equal

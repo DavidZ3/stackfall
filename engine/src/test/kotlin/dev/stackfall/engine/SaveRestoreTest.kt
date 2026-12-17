@@ -552,4 +552,155 @@ class SaveRestoreTest {
         )
         assertEquals(original.save(), restored.save())
     }
+
+    // Validation (ENGINE.md section 15): every rule rejects its first invalid value and accepts the boundary.
+
+    /** A saved game with a piece in play, from a fresh seed-42 game. */
+    private fun validSaved(): SavedGame {
+        val game = Game(GameConfig(seed = 42))
+        game.start()
+        game.pause()
+        return game.save()
+    }
+
+    private fun assertRejected(saved: SavedGame) {
+        assertFailsWith<IllegalArgumentException> { Game.restore(saved) }
+    }
+
+    /** Restores [saved] and checks it ticks without throwing after resume. */
+    private fun assertRestoresAndTicks(saved: SavedGame) {
+        val game = Game.restore(saved)
+        game.resume()
+        game.tick(1000)
+    }
+
+    /** [boardText] of 40 lines with the cell at ([x], [y]) filled with an I. */
+    private fun boardWithCell(x: Int, y: Int): String {
+        val lines = MutableList(Board.HEIGHT) { ".".repeat(Board.WIDTH) }
+        val row = Board.HEIGHT - 1 - y
+        lines[row] = lines[row].replaceRange(x, x + 1, "I")
+        return lines.joinToString("\n")
+    }
+
+    @Test
+    fun restoreRejectsASavedGameWithNoActivePiece() {
+        assertRejected(validSaved().copy(active = null))
+    }
+
+    @Test
+    fun restoreRejectsAnActivePieceOverlappingTheBoard() {
+        val saved = validSaved()
+        val cell = saved.active!!.cells().first()
+        assertRejected(saved.copy(boardText = boardWithCell(cell.x, cell.y)))
+    }
+
+    @Test
+    fun restoreAcceptsAnActivePieceNextToFilledCells() {
+        val saved = validSaved()
+        val cell = saved.active!!.cells().first()
+        assertRestoresAndTicks(saved.copy(boardText = boardWithCell(cell.x, cell.y - 1)))
+    }
+
+    @Test
+    fun restoreRejectsAnActivePieceOutsideTheBoard() {
+        val piece = validSaved().active!!
+        assertRejected(validSaved().copy(active = piece.copy(x = -5)))
+        assertRejected(validSaved().copy(active = piece.copy(x = Board.WIDTH)))
+        assertRejected(validSaved().copy(active = piece.copy(y = -10)))
+        assertRejected(validSaved().copy(active = piece.copy(y = Board.HEIGHT)))
+    }
+
+    @Test
+    fun restoreAcceptsAnActivePieceTouchingTheFloorAndTheWalls() {
+        val saved = validSaved()
+        // A SPAWN I piece occupies its box row 2 and columns x to x + 3.
+        assertRestoresAndTicks(saved.copy(active = ActivePiece(PieceType.I, Rotation.SPAWN, 0, -2)))
+        assertRestoresAndTicks(saved.copy(active = ActivePiece(PieceType.I, Rotation.SPAWN, 6, -2)))
+    }
+
+    @Test
+    fun restoreRejectsALevelBelowOne() {
+        assertRejected(validSaved().copy(level = 0))
+        assertRejected(validSaved().copy(level = -3))
+    }
+
+    @Test
+    fun restoreAcceptsLevelOneAndALevelAboveTheGravityCap() {
+        assertRestoresAndTicks(validSaved().copy(level = 1))
+        assertRestoresAndTicks(validSaved().copy(level = 50))
+    }
+
+    @Test
+    fun restoreRejectsNegativeLines() {
+        assertRejected(validSaved().copy(lines = -1))
+    }
+
+    @Test
+    fun restoreAcceptsZeroLines() {
+        assertRestoresAndTicks(validSaved().copy(lines = 0))
+    }
+
+    @Test
+    fun restoreRejectsNegativeScore() {
+        assertRejected(validSaved().copy(score = -1L))
+    }
+
+    @Test
+    fun restoreAcceptsZeroScore() {
+        assertRestoresAndTicks(validSaved().copy(score = 0L))
+    }
+
+    @Test
+    fun restoreRejectsAComboBelowMinusOne() {
+        assertRejected(validSaved().copy(combo = -2))
+    }
+
+    @Test
+    fun restoreAcceptsNoComboAndComboZero() {
+        assertRestoresAndTicks(validSaved().copy(combo = -1))
+        assertRestoresAndTicks(validSaved().copy(combo = 0))
+    }
+
+    @Test
+    fun restoreRejectsNegativeLockResets() {
+        assertRejected(validSaved().copy(lockResets = -1))
+    }
+
+    @Test
+    fun restoreAcceptsZeroLockResets() {
+        assertRestoresAndTicks(validSaved().copy(lockResets = 0))
+    }
+
+    @Test
+    fun restoreRejectsANegativeLockTimer() {
+        assertRejected(validSaved().copy(lockTimerMs = -1))
+    }
+
+    @Test
+    fun restoreAcceptsAZeroLockTimer() {
+        assertRestoresAndTicks(validSaved().copy(lockTimerMs = 0))
+    }
+
+    @Test
+    fun restoreRejectsANegativeNaNOrInfiniteGravityAccumulator() {
+        assertRejected(validSaved().copy(gravityAccumulator = -0.5))
+        assertRejected(validSaved().copy(gravityAccumulator = Double.NaN))
+        assertRejected(validSaved().copy(gravityAccumulator = Double.POSITIVE_INFINITY))
+        assertRejected(validSaved().copy(gravityAccumulator = Double.NEGATIVE_INFINITY))
+    }
+
+    @Test
+    fun restoreAcceptsAZeroGravityAccumulator() {
+        assertRestoresAndTicks(validSaved().copy(gravityAccumulator = 0.0))
+    }
+
+    @Test
+    fun restoreRejectsNegativeElapsedTime() {
+        assertRejected(validSaved().copy(elapsedMs = -1L))
+    }
+
+    @Test
+    fun restoreAcceptsZeroElapsedTime() {
+        assertRestoresAndTicks(validSaved().copy(elapsedMs = 0L))
+    }
 }

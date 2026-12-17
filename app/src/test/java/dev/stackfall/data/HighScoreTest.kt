@@ -6,6 +6,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class HighScoreTest {
 
@@ -148,5 +150,25 @@ class HighScoreTest {
     @Test
     fun maxScoresIsTen() {
         assertEquals(10, MAX_SCORES)
+    }
+
+    @Test
+    fun encodedHighScoreHasSpecFieldNames() {
+        val text = Json.encodeToString(HighScore.serializer(), HighScore(score = 11, level = 2, lines = 3, epochMillis = 44))
+
+        val root = Json.parseToJsonElement(text).jsonObject
+
+        assertEquals(setOf("score", "level", "lines", "epochMillis"), root.keys)
+        assertEquals("11", root.getValue("score").jsonPrimitive.content)
+        assertEquals("2", root.getValue("level").jsonPrimitive.content)
+        assertEquals("3", root.getValue("lines").jsonPrimitive.content)
+        assertEquals("44", root.getValue("epochMillis").jsonPrimitive.content)
+    }
+
+    @Test
+    fun goldenHighScoreJsonDecodesToTheExpectedScores() {
+        val text = "[{\"score\":11,\"level\":2,\"lines\":3,\"epochMillis\":44}]"
+
+        assertEquals(listOf(HighScore(score = 11, level = 2, lines = 3, epochMillis = 44)), decodeScores(text))
     }
 }
