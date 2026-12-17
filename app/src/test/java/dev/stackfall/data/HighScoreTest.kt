@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -148,6 +147,6 @@ class HighScoreTest {
 
     @Test
     fun maxScoresIsTen() {
-        assertTrue(MAX_SCORES == 10)
+        assertEquals(10, MAX_SCORES)
     }
 }
