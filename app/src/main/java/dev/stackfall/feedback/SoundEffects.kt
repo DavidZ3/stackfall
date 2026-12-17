@@ -26,24 +26,22 @@ class SoundEffects(context: Context) {
         )
         .build()
 
-    private val loadedSampleIds = HashSet<Int>()
-
     /** Maps each raw resource id to the [SoundPool] sample id it was loaded as. */
-    private val sampleIds: Map<Int, Int>
+    private val sampleIds: Map<Int, Int> = RAW_IDS.associateWith { soundPool.load(context, it, 1) }
+
+    /** Raw resource id to sample id, for the samples that have finished loading. */
+    private val loaded = HashMap<Int, Int>()
 
     init {
         soundPool.setOnLoadCompleteListener { _, sampleId, status ->
-            if (status == 0) loadedSampleIds.add(sampleId)
+            if (status != 0) return@setOnLoadCompleteListener
+            sampleIds.entries.firstOrNull { it.value == sampleId }?.let { loaded[it.key] = sampleId }
         }
-        sampleIds = RAW_IDS.associateWith { soundPool.load(context, it, 1) }
     }
 
     /** Plays the sound for [event] when there is one, [enabled] is true and the sample has loaded. */
     fun onEvent(event: GameEvent) {
-        if (!enabled) return
-        val rawId = soundFor(event) ?: return
-        val sampleId = sampleIds[rawId] ?: return
-        if (sampleId !in loadedSampleIds) return
+        val sampleId = soundToPlay(event, enabled, loaded) ?: return
         soundPool.play(sampleId, 1f, 1f, 1, 0, 1f)
     }
 
@@ -66,6 +64,17 @@ class SoundEffects(context: Context) {
             R.raw.sfx_gameover,
         )
     }
+}
+
+/**
+ * The [SoundPool] sample id to play for [event], or null when nothing should play: the effects are
+ * [enabled] false, the event is silent, or its sound has not finished loading ([loaded] maps raw
+ * resource ids to sample ids).
+ */
+internal fun soundToPlay(event: GameEvent, enabled: Boolean, loaded: Map<Int, Int>): Int? {
+    if (!enabled) return null
+    val rawId = soundFor(event) ?: return null
+    return loaded[rawId]
 }
 
 /** The raw resource id of the sound for [event], or null when the event is silent. */

@@ -62,4 +62,31 @@ class SoundEffectsTest {
     fun hardDroppedHasNoSound() {
         assertNull(soundFor(GameEvent.HardDropped(5)))
     }
+
+    @Test
+    fun disabledEffectsPlayNothing() {
+        assertNull(soundToPlay(GameEvent.Moved, enabled = false, loaded = mapOf(R.raw.sfx_move to 7)))
+    }
+
+    @Test
+    fun notYetLoadedSoundPlaysNothing() {
+        assertNull(soundToPlay(GameEvent.Moved, enabled = true, loaded = emptyMap()))
+    }
+
+    @Test
+    fun enabledAndLoadedSoundPlaysItsSampleId() {
+        assertEquals(7, soundToPlay(GameEvent.Moved, enabled = true, loaded = mapOf(R.raw.sfx_move to 7)))
+    }
+
+    @Test
+    fun fourRowsPlayClear4SampleNotClear() {
+        val event = GameEvent.LinesCleared(rows = listOf(0, 1, 2, 3), points = 800, combo = 0, backToBack = false)
+        val loaded = mapOf(R.raw.sfx_clear to 8, R.raw.sfx_clear4 to 9)
+        assertEquals(9, soundToPlay(event, enabled = true, loaded = loaded))
+    }
+
+    @Test
+    fun silentEventPlaysNothingEvenWhenEverythingIsLoaded() {
+        assertNull(soundToPlay(GameEvent.Spawned(PieceType.I), enabled = true, loaded = mapOf(R.raw.sfx_move to 7)))
+    }
 }

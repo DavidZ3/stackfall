@@ -7,6 +7,7 @@ The output is deterministic: the noise uses a fixed seed and the WAV header has 
 Recipes are from docs/APP.md section 9 and issue #39 / #107.
 """
 
+import argparse
 import io
 import math
 import os
@@ -126,13 +127,16 @@ def render_wav(name):
     return buffer.getvalue()
 
 
-def main():
-    os.makedirs(RAW_DIR, exist_ok=True)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Generate the Stackfall sound effects.")
+    parser.add_argument("--out-dir", default=RAW_DIR, help="directory for the WAV files (default: app res/raw)")
+    args = parser.parse_args(argv)
+    os.makedirs(args.out_dir, exist_ok=True)
     for name in RECIPES:
-        path = os.path.join(RAW_DIR, name + ".wav")
+        path = os.path.join(args.out_dir, name + ".wav")
         with open(path, "wb") as out:
             out.write(render_wav(name))
-        print("wrote", os.path.relpath(path, REPO_ROOT))
+        print("wrote", path)
 
 
 if __name__ == "__main__":
