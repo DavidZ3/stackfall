@@ -120,7 +120,18 @@ Rules:
   costs minutes); the owner shuts the emulators down.
 - Stale locks: if a lock's owner file (`cat /c/dev/.emulator-lock*/owner`) is older than 2 hours,
   report it to the orchestrator in your reply. Never remove another agent's lock yourself. The
-  script never breaks locks automatically.
+  script never breaks locks automatically. A lock dir with no `owner` file means the agent died
+  between `mkdir` and writing the owner: judge it by the directory's modification time, with the
+  same 2-hour rule (report, never break).
+- Owner names must be unique per running agent (`issue-<n>`, `review-<pr>`). Two live agents with
+  the same owner silently share a slot.
+- A connected result XML with zero `<testcase` elements is a failed run, not a pass. Count them with
+  `grep -c "<testcase" <xml>` (per file, or summed over `build/outputs/androidTest-results/connected/**/*.xml`).
+  Do not trust the `tests` attribute of `<testsuite>`: a reviewer saw it say tests="1" in a file that
+  held 45 `<testcase>` elements. Zero testcases means redo the run.
+- "Instrumentation run failed ... Expected N tests, received M" (or "status -1") is an
+  infrastructure failure. Rerun once on the same slot and report both results in the PR. Twice in a
+  row is a finding.
 - Never start an emulator yourself and never `emu kill` a slot you do not hold. If the emulator of
   the slot you hold is wedged (adb shows `offline` for over a minute), you may
   `"$ADB" -s <serial> emu kill` it, then `release` and `acquire` again (the script boots whatever

@@ -72,6 +72,11 @@ run is flaky: that is a blocker, even if it passed in the other runs.
 
 Report the result. A red build is always a blocker.
 
+Connected results follow AGENTS.md section 4: a result XML with zero `<testcase` elements
+(`grep -c "<testcase" <xml>`) is a failed run, not a pass (redo it). Do not trust the `tests`
+attribute of `<testsuite>` alone. "Instrumentation run failed ... Expected N tests, received M" or "status -1" is an
+infrastructure failure: rerun once and report both results. Twice in a row is a finding.
+
 ## 5. Write the review
 
 Post one comment on the PR (GitHub does not allow formal approve/request-changes here, because
