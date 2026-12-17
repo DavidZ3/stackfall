@@ -331,4 +331,8 @@ empty preferences.
 - Once the app starts on the menu (#32), a screen test reaches the game by clicking "Play": set
   `autoAdvance = false` before the click, then `advanceTimeByFrame()` (a few times if needed)
   until `onNodeWithTag("playfield")` exists. Never turn auto-advance back on while the game shows.
+- A game started from the screen has a random seed, so its first piece is random. A screen test
+  that depends on the piece (for example a rotation, which an O piece never does) must check the
+  active piece first and restart until it has a suitable one (bounded loop), or assert something
+  every piece satisfies. A test that passes for six pieces out of seven is flaky.
 - Anything that needs eyes on a real screen (feel, layout on a phone) is a `human` issue.
