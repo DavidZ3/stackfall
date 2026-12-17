@@ -2,6 +2,7 @@ package dev.stackfall.game
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -88,6 +89,49 @@ class LineFlashTest {
     fun noRectsWhenTheFlashStartsInTheFuture() {
         val flash = LineFlash(rows = listOf(0), startNanos = 1_000_000_000L, quad = false)
         assertTrue(flashRows(flash, nowNanos = 0L, cell = 10f).isEmpty())
+    }
+
+    @Test
+    fun quadBorderFadesWithTheFlashForAFourLineClear() {
+        val flash = LineFlash(rows = listOf(0, 1, 2, 3), startNanos = 0L, quad = true)
+        assertEquals(0.36f, quadBorderAlpha(flash, nowNanos = 100_000_000L), TOLERANCE)
+    }
+
+    @Test
+    fun quadBorderIsNotDrawnForAClearThatIsNotAQuad() {
+        val flash = LineFlash(rows = listOf(0, 1, 2), startNanos = 0L, quad = false)
+        assertEquals(0f, quadBorderAlpha(flash, nowNanos = 100_000_000L), 0f)
+    }
+
+    @Test
+    fun quadBorderIsNotDrawnWithoutAFlash() {
+        assertEquals(0f, quadBorderAlpha(null, nowNanos = 100_000_000L), 0f)
+    }
+
+    @Test
+    fun quadBorderIsGoneOnceTheFlashHasExpired() {
+        val flash = LineFlash(rows = listOf(0, 1, 2, 3), startNanos = 0L, quad = true)
+        assertEquals(0f, quadBorderAlpha(flash, nowNanos = 300_000_000L), 0f)
+    }
+
+    @Test
+    fun fourClearedRowsMakeAQuadFlashStartingNow() {
+        assertEquals(LineFlash(listOf(0, 1, 2, 3), 500L, quad = true), lineFlashFor(listOf(0, 1, 2, 3), 500L))
+    }
+
+    @Test
+    fun threeClearedRowsMakeAFlashThatIsNotAQuad() {
+        assertEquals(LineFlash(listOf(0, 1, 2), 500L, quad = false), lineFlashFor(listOf(0, 1, 2), 500L))
+    }
+
+    @Test
+    fun oneClearedRowMakesAFlashThatIsNotAQuad() {
+        assertEquals(LineFlash(listOf(7), 500L, quad = false), lineFlashFor(listOf(7), 500L))
+    }
+
+    @Test
+    fun noClearedRowsMakeNoFlash() {
+        assertNull(lineFlashFor(emptyList(), 500L))
     }
 
     private fun assertRect(expected: FlashRect, actual: FlashRect) {

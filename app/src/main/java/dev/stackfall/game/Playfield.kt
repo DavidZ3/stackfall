@@ -27,6 +27,22 @@ fun Playfield(
     showGhost: Boolean = true,
     flash: () -> LineFlash? = { null },
 ) {
+    PlayfieldCanvas(snapshot, palette, modifier, showGhost, flash, nanoTime = System::nanoTime)
+}
+
+/**
+ * [Playfield] with the frame clock passed in, so a test can draw a flash at a known age. The flash
+ * age is `nanoTime() - startNanos`. [Playfield] passes `System::nanoTime`.
+ */
+@Composable
+internal fun PlayfieldCanvas(
+    snapshot: () -> GameSnapshot,
+    palette: Palette,
+    modifier: Modifier,
+    showGhost: Boolean,
+    flash: () -> LineFlash?,
+    nanoTime: () -> Long,
+) {
     Canvas(modifier.testTag("playfield")) {
         val cell = size.width / Board.WIDTH
         drawRect(palette.wellBackground)
@@ -43,7 +59,7 @@ fun Playfield(
             style = Stroke(width = 2.dp.toPx()),
         )
         val current = flash()
-        val now = System.nanoTime()
+        val now = nanoTime()
         flashRows(current, now, cell).forEach {
             drawRect(
                 color = Color.White,
@@ -52,15 +68,13 @@ fun Playfield(
                 alpha = it.alpha,
             )
         }
-        if (current != null && current.quad) {
-            val alpha = flashAlpha((now - current.startNanos) / NANOS_PER_MS)
-            if (alpha > 0f) {
-                drawRect(
-                    color = palette.accent,
-                    style = Stroke(width = 4.dp.toPx()),
-                    alpha = alpha,
-                )
-            }
+        val borderAlpha = quadBorderAlpha(current, now)
+        if (borderAlpha > 0f) {
+            drawRect(
+                color = palette.accent,
+                style = Stroke(width = 4.dp.toPx()),
+                alpha = borderAlpha,
+            )
         }
     }
 }

@@ -50,7 +50,7 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             if (event is GameEvent.LinesCleared) {
-                lineFlash = LineFlash(event.rows, System.nanoTime(), event.rows.size == 4)
+                lineFlash = lineFlashFor(event.rows, System.nanoTime())
             }
         }
     }

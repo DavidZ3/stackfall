@@ -12,6 +12,12 @@ data class LineFlash(val rows: List<Int>, val startNanos: Long, val quad: Boolea
 /** How long a line-clear flash stays visible, in milliseconds. */
 internal const val FLASH_MS = 250f
 
+/** Nanoseconds in one millisecond, for converting frame-clock times to the milliseconds [flashAlpha] takes. */
+internal const val NANOS_PER_MS = 1_000_000f
+
+/** Number of rows a single clear must remove to count as a quad (four-line clear). */
+internal const val QUAD_ROW_COUNT = 4
+
 /**
  * Opacity of the flash [elapsedMs] after it started: 0.6 at the start, fading linearly to 0 at
  * [FLASH_MS]. Zero before the start and at or after the end.
@@ -29,11 +35,29 @@ data class FlashRect(val top: Float, val height: Float, val alpha: Float)
  */
 internal fun flashRows(flash: LineFlash?, nowNanos: Long, cell: Float): List<FlashRect> {
     if (flash == null) return emptyList()
-    val alpha = flashAlpha((nowNanos - flash.startNanos) / NANOS_PER_MS)
+    val alpha = flashAlpha(ageMs(flash, nowNanos))
     if (alpha <= 0f) return emptyList()
     return flash.rows
         .filter { it < Board.VISIBLE_HEIGHT }
         .map { y -> FlashRect(top = (Board.VISIBLE_HEIGHT - 1 - y) * cell, height = cell, alpha = alpha) }
 }
 
-internal const val NANOS_PER_MS = 1_000_000f
+/**
+ * Opacity of the accent outline around the well at [nowNanos]: the flash alpha for a quad flash,
+ * and 0 for a null flash or a flash that is not a quad.
+ */
+internal fun quadBorderAlpha(flash: LineFlash?, nowNanos: Long): Float {
+    if (flash == null || !flash.quad) return 0f
+    return flashAlpha(ageMs(flash, nowNanos))
+}
+
+/**
+ * The flash to show for a clear of [rows] at [nowNanos]. Null when no rows were cleared. The flash
+ * is a quad when four rows were cleared.
+ */
+internal fun lineFlashFor(rows: List<Int>, nowNanos: Long): LineFlash? {
+    if (rows.isEmpty()) return null
+    return LineFlash(rows, nowNanos, rows.size == QUAD_ROW_COUNT)
+}
+
+private fun ageMs(flash: LineFlash, nowNanos: Long): Float = (nowNanos - flash.startNanos) / NANOS_PER_MS
