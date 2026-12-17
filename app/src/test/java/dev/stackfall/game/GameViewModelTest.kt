@@ -10,13 +10,16 @@ import dev.stackfall.engine.PieceType
 import dev.stackfall.engine.Rotation
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class GameViewModelTest {
 
     private fun newViewModel() = GameViewModel { GameConfig(seed = 42) }
@@ -234,5 +237,204 @@ class GameViewModelTest {
         runCurrent()
         assertEquals(100L, vm.state.value.elapsedMs)
         loop.cancel()
+    }
+
+    /** Hard-drops one piece per frame until the game is over. Returns the time of the last frame sent. */
+    private fun GameViewModel.dropUntilGameOver(startNanos: Long): Long {
+        var nanos = startNanos
+        // A block-out comes after roughly 20 pieces stacked in the spawn columns; 200 is a safety bound.
+        repeat(200) {
+            if (state.value.status == GameStatus.GAME_OVER) return nanos
+            onInput(Input.HardDrop)
+            nanos += 16_000_000L
+            advanceFrame(nanos)
+        }
+        return nanos
+    }
+
+    @Test
+    fun restartUsesAFreshConfigEachTime() {
+        val seeds = mutableListOf(42L, 7L)
+        var factoryCalls = 0
+        val vm = GameViewModel {
+            factoryCalls += 1
+            GameConfig(seed = seeds.removeAt(0))
+        }
+        vm.start()
+        assertEquals(PieceType.I, vm.state.value.active?.type)
+
+        vm.restart()
+        assertEquals(PieceType.L, vm.state.value.active?.type)
+        assertEquals(2, factoryCalls)
+    }
+
+    @Test
+    fun resumeAfterPauseAdvancesTimeAgain() {
+        val vm = newViewModel()
+        vm.start()
+        vm.advanceFrame(0)
+        vm.advanceFrame(100_000_000L)
+        vm.pause()
+        vm.advanceFrame(200_000_000L)
+        vm.advanceFrame(300_000_000L)
+        assertEquals(100L, vm.state.value.elapsedMs)
+
+        vm.resume()
+        vm.advanceFrame(400_000_000L)
+        assertEquals(200L, vm.state.value.elapsedMs)
+    }
+
+    @Test
+    fun inputIsNotAppliedBeforeTheNextFrame() = runTest {
+        val vm = newViewModel()
+        val received = collectEvents(vm)
+        vm.start()
+        vm.advanceFrame(0)
+        received.clear()
+        val before = vm.state.value
+        vm.onInput(Input.HardDrop)
+        assertEquals(before, vm.state.value)
+        assertEquals(emptyList<GameEvent>(), received)
+
+        vm.advanceFrame(16_000_000L)
+        assertEquals(38L, vm.state.value.score)
+        assertEquals(GameEvent.HardDropped(19), received.first())
+    }
+
+    @Test
+    fun gameOverThenRestartPlaysAgain() {
+        val vm = newViewModel()
+        vm.start()
+        vm.advanceFrame(0)
+        val lastNanos = vm.dropUntilGameOver(0L)
+        assertEquals(GameStatus.GAME_OVER, vm.state.value.status)
+
+        vm.restart()
+        assertEquals(GameStatus.PLAYING, vm.state.value.status)
+        assertEquals(0L, vm.state.value.score)
+
+        vm.onInput(Input.HardDrop)
+        vm.advanceFrame(lastNanos + 16_000_000L)
+        assertEquals(38L, vm.state.value.score)
+    }
+
+    @Test
+    fun pauseAndResumeBeforeStartAreNoOps() {
+        val vm = newViewModel()
+        vm.pause()
+        assertEquals(GameStatus.READY, vm.state.value.status)
+        vm.resume()
+        assertEquals(GameStatus.READY, vm.state.value.status)
+
+        vm.start()
+        assertEquals(GameStatus.PLAYING, vm.state.value.status)
+    }
+
+    @Test
+    fun resumeWhilePlayingIsANoOp() {
+        val vm = newViewModel()
+        vm.start()
+        vm.advanceFrame(0)
+        vm.resume()
+        assertEquals(GameStatus.PLAYING, vm.state.value.status)
+        vm.advanceFrame(100_000_000L)
+        assertEquals(100L, vm.state.value.elapsedMs)
+    }
+
+    @Test
+    fun pauseAndResumeAfterGameOverAreNoOps() {
+        val vm = newViewModel()
+        vm.start()
+        vm.advanceFrame(0)
+        vm.dropUntilGameOver(0L)
+        val over = vm.state.value
+        assertEquals(GameStatus.GAME_OVER, over.status)
+
+        vm.pause()
+        assertEquals(over, vm.state.value)
+        vm.resume()
+        assertEquals(over, vm.state.value)
+    }
+
+    @Test
+    fun eventsAreNotLostOnTheLongestFrame() = runTest {
+        val vm = newViewModel()
+        vm.start()
+        vm.advanceFrame(0)
+        val received = mutableListOf<GameEvent>()
+        // A slow collector: it subscribes, then has not taken any event when the frame emits its burst.
+        backgroundScope.launch(StandardTestDispatcher(testScheduler)) {
+            vm.events.collect { received.add(it) }
+        }
+        runCurrent()
+
+        vm.onInput(Input.MoveLeftPressed)
+        vm.onInput(Input.MoveLeftReleased)
+        vm.onInput(Input.MoveRightPressed)
+        vm.onInput(Input.HardDrop)
+        vm.advanceFrame(100_000_000L)
+        runCurrent()
+
+        assertEquals(
+            listOf(
+                GameEvent.Moved::class,
+                GameEvent.Moved::class,
+                GameEvent.HardDropped::class,
+                GameEvent.PieceLocked::class,
+                GameEvent.Spawned::class,
+            ),
+            received.map { it::class },
+        )
+        assertEquals(GameEvent.HardDropped(19), received[2])
+        assertEquals(GameEvent.Spawned(PieceType.O), received.last())
+    }
+
+    @Test
+    fun inputQueuedBeforePauseIsNotReplayedOnResume() = runTest {
+        // Queued after the last frame and before pause(), with no frame run while paused (the frame loop is cancelled on auto-pause).
+        val vm = newViewModel()
+        val received = collectEvents(vm)
+        vm.start()
+        vm.advanceFrame(0)
+        vm.advanceFrame(16_000_000L)
+        vm.onInput(Input.HardDrop)
+        vm.pause()
+        val pausedActive = vm.state.value.active
+        received.clear()
+        vm.resume()
+        vm.advanceFrame(32_000_000L)
+        assertEquals(pausedActive, vm.state.value.active)
+        assertEquals(emptyList<GameEvent>(), received)
+    }
+
+    @Test
+    fun inputQueuedWhilePausedIsNotReplayedOnResume() = runTest {
+        val vm = newViewModel()
+        val received = collectEvents(vm)
+        vm.start()
+        vm.advanceFrame(0)
+        vm.advanceFrame(16_000_000L)
+        vm.pause()
+        val pausedActive = vm.state.value.active
+        vm.onInput(Input.HardDrop)
+        received.clear()
+        vm.resume()
+        vm.advanceFrame(32_000_000L)
+        assertEquals(pausedActive, vm.state.value.active)
+        assertEquals(emptyList<GameEvent>(), received)
+    }
+
+    @Test
+    fun resumeWhilePlayingKeepsQueuedInputs() = runTest {
+        val vm = newViewModel()
+        val received = collectEvents(vm)
+        vm.start()
+        vm.advanceFrame(0)
+        vm.advanceFrame(16_000_000L)
+        vm.onInput(Input.MoveLeftPressed)
+        received.clear()
+        vm.resume()
+        vm.advanceFrame(32_000_000L)
+        assertEquals(listOf<GameEvent>(GameEvent.Moved), received)
     }
 }
