@@ -100,7 +100,8 @@ screen leaves composition the loop is cancelled and simulated time stops.
   Board row `y` (0..19) is drawn at screen row `19 - y`, so its top edge is
   `(19 - y) * cell`. Cells with `y >= 20` are never drawn.
 - Draw order: well background, grid lines (1 px, `gridLine` color, every cell boundary),
-  locked cells, ghost piece, active piece, well border (2 dp stroke, `wellBorder`).
+  locked cells, ghost piece, active piece, well border (2 dp stroke, `wellBorder`), then the
+  line-clear flash (#30) last: white rows, and on a 4-row clear the border again in `accent`.
 - `BlockPainter` (file `BlockPainter.kt`) owns the cell look so every screen draws blocks
   the same way:
   - `fun DrawScope.drawBlock(left: Float, top: Float, size: Float, color: Color)`:
