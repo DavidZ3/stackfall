@@ -65,10 +65,30 @@ class PiecePreviewLayoutTest {
     }
 
     @Test
+    fun nonSquareTallAreaUsesTheShortSideAsTheSquare() {
+        // The square is the 60 px width (the short side), so cell = 15. T is 3 cells wide and 2 high:
+        // x0 = (60 - 3 * 15) / 2 = 7.5 and y0 = (60 - 2 * 15) / 2 = 15, so the origins are
+        // (7.5, 30), (22.5, 30), (37.5, 30), (22.5, 15). Only the square side matters, so a mutant that
+        // uses the height (100) gives cell 25 and fails.
+        val blocks = previewBlocks(PieceType.T, Size(60f, 100f), DuskPalette, dimmed = false)
+        assertEquals(listOf(15f, 15f, 15f, 15f), blocks.map { it.cellSize })
+        assertEquals(
+            listOf(Offset(7.5f, 30f), Offset(22.5f, 30f), Offset(37.5f, 30f), Offset(22.5f, 15f)),
+            blocks.map { it.origin },
+        )
+    }
+
+    @Test
     fun dimmedBlocksAreDrawnAtAlphaOf0Point35() {
+        val base = DuskPalette.pieces.getValue(PieceType.T)
         val blocks = previewBlocks(PieceType.T, Size(100f, 100f), DuskPalette, dimmed = true)
         assertEquals(4, blocks.size)
-        blocks.forEach { assertEquals(0.35f, it.color.alpha, 0.005f) }
+        blocks.forEach {
+            assertEquals(0.35f, it.color.alpha, 0.005f)
+            assertEquals(base.red, it.color.red, 0.005f)
+            assertEquals(base.green, it.color.green, 0.005f)
+            assertEquals(base.blue, it.color.blue, 0.005f)
+        }
     }
 
     @Test
@@ -87,7 +107,11 @@ class PiecePreviewLayoutTest {
     @Test
     fun dimmedPreviewUsesAlphaOf0Point35() {
         val base = Color(0xFF123456)
-        assertEquals(0.35f, previewColor(base, dimmed = true).alpha, 0.005f)
+        val dimmed = previewColor(base, dimmed = true)
+        assertEquals(0.35f, dimmed.alpha, 0.005f)
+        assertEquals(base.red, dimmed.red, 0.005f)
+        assertEquals(base.green, dimmed.green, 0.005f)
+        assertEquals(base.blue, dimmed.blue, 0.005f)
     }
 
     @Test
