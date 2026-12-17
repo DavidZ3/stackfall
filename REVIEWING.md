@@ -66,7 +66,8 @@ For every test file in the change:
 
 When the PR adds or changes instrumented tests (`app/src/androidTest`), run
 `./gradlew :app:connectedDebugAndroidTest --rerun-tasks` at least 3 times in a row on the
-unmodified branch, inside one emulator lock hold (AGENTS.md section 4). A test that fails in any
+unmodified branch, inside one emulator slot hold: `source tools/emulator_slot.sh acquire review-<pr>` before and
+`bash tools/emulator_slot.sh release` after (AGENTS.md section 4). A test that fails in any
 run is flaky: that is a blocker, even if it passed in the other runs.
 
 Report the result. A red build is always a blocker.
