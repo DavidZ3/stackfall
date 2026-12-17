@@ -20,6 +20,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -294,6 +295,29 @@ class SavedGameRepositoryTest {
                 throw IOException("disk unreadable")
         }
         val repository = SavedGameRepository(unreadable)
+
+        assertFalse(repository.hasSavedGame.first())
+        assertNull(repository.load())
+    }
+
+    @Test
+    fun unexpectedReadFailureIsNotSwallowed() = runTest {
+        val broken = object : DataStore<Preferences> {
+            override val data: Flow<Preferences> = flow { throw IllegalStateException("broken store") }
+
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                throw IllegalStateException("broken store")
+        }
+        val repository = SavedGameRepository(broken)
+
+        assertFailsWith<IllegalStateException> { repository.hasSavedGame.first() }
+        assertFailsWith<IllegalStateException> { repository.load() }
+    }
+
+    @Test
+    fun corruptFileOnDiskCountsAsNoSavedGame() = runTest {
+        File(folder.root, "stackfall.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x00, 0x13, 0x55, 0x01))
+        val repository = SavedGameRepository(newStore())
 
         assertFalse(repository.hasSavedGame.first())
         assertNull(repository.load())
