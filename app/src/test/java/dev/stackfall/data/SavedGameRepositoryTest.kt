@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.stackfall.engine.ActivePiece
 import dev.stackfall.engine.Board
@@ -16,13 +17,16 @@ import dev.stackfall.engine.PieceType
 import dev.stackfall.engine.Rotation
 import dev.stackfall.engine.SavedGame
 import java.io.File
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
@@ -55,23 +59,26 @@ class SavedGameRepositoryTest {
     }
 
     /**
-     * A saved game with a locked board, a used hold, a combo in progress, level above 1 and a
-     * non-default value in every field. Built from a literal so piece order does not matter.
+     * A state that [Game.save] can produce: a board with gaps and no complete rows, and a T piece
+     * resting on the stack with its lock timer running. Every field is non-default, and no two
+     * numeric fields share a value, so swapped or copied fields are detected.
      */
     private fun richSaved(): SavedGame {
         val board = Board.fromText(
             """
-            ..........
-            ..........
-            IIIIIIIIIO
-            OOOOOOOOOI
-            ZZZ.......
+            ......L...
+            ZZZ.ZZZ...
+            JJJJ.JJJ..
+            OOOOOOO.OO
+            IIIIIIIII.
+            SSSSS.SSSS
+            ZZZZZ.ZZZZ
             """.trimIndent(),
         ).toText(rows = Board.HEIGHT)
         return SavedGame(
             config = GameConfig(
-                seed = 7L,
-                startLevel = 3,
+                seed = 11L,
+                startLevel = 2,
                 dasMs = 120,
                 arrMs = 30,
                 lockDelayMs = 400,
@@ -80,22 +87,22 @@ class SavedGameRepositoryTest {
                 previewSize = 3,
             ),
             boardText = board,
-            active = ActivePiece(PieceType.T, Rotation.RIGHT, 4, 10),
+            active = ActivePiece(PieceType.T, Rotation.RIGHT, 5, 7),
             hold = PieceType.S,
             holdAvailable = false,
             preview = listOf(PieceType.O, PieceType.Z, PieceType.J),
             bagRemaining = listOf(PieceType.L, PieceType.I),
             rngState = 123_456_789L,
             score = 12_345L,
-            lines = 13,
-            level = 3,
-            combo = 2,
+            lines = 23,
+            level = 4,
+            combo = 8,
             backToBack = true,
             elapsedMs = 98_765L,
             gravityAccumulator = 0.625,
-            lowestY = 10,
+            lowestY = 6,
             lockTimerMs = 250,
-            lockResets = 4,
+            lockResets = 1,
         )
     }
 
@@ -147,6 +154,7 @@ class SavedGameRepositoryTest {
     fun richSavedGameRoundTripsWithEveryFieldNonDefault() {
         val saved = richSaved()
         assertTrue(saved.combo > 0 && saved.level > 1 && saved.backToBack && !saved.holdAvailable)
+        assertTrue(saved.boardText.lines().none { row -> row.none { it == '.' } }, "a saved board has no complete rows")
         assertNotNull(saved.hold)
         assertNotNull(saved.active)
         assertEquals(saved, decodeSavedGame(encode(saved)))
@@ -263,6 +271,30 @@ class SavedGameRepositoryTest {
         repository.clear()
 
         assertNull(store.data.first()[stringPreferencesKey("saved_game")], "the key should be removed, not blanked")
+        assertFalse(repository.hasSavedGame.first())
+        assertNull(repository.load())
+    }
+
+    @Test
+    fun valueOfWrongTypeUnderSavedGameKeyCountsAsNoSavedGame() = runTest {
+        val store = newStore()
+        store.edit { it[intPreferencesKey("saved_game")] = 5 }
+        val repository = SavedGameRepository(store)
+
+        assertFalse(repository.hasSavedGame.first())
+        assertNull(repository.load())
+    }
+
+    @Test
+    fun unreadableFileCountsAsNoSavedGame() = runTest {
+        val unreadable = object : DataStore<Preferences> {
+            override val data: Flow<Preferences> = flow { throw IOException("disk unreadable") }
+
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                throw IOException("disk unreadable")
+        }
+        val repository = SavedGameRepository(unreadable)
+
         assertFalse(repository.hasSavedGame.first())
         assertNull(repository.load())
     }

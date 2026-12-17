@@ -3,6 +3,7 @@ package dev.stackfall.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.stackfall.engine.ActivePiece
 import dev.stackfall.engine.Game
@@ -10,7 +11,9 @@ import dev.stackfall.engine.GameConfig
 import dev.stackfall.engine.PieceType
 import dev.stackfall.engine.Rotation
 import dev.stackfall.engine.SavedGame
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -146,8 +149,6 @@ internal fun decodeSavedGame(text: String?): SavedGame? {
         saved
     } catch (e: IllegalArgumentException) {
         null
-    } catch (e: IllegalStateException) {
-        null
     }
 }
 
@@ -157,8 +158,13 @@ internal fun decodeSavedGame(text: String?): SavedGame? {
  */
 class SavedGameRepository(private val dataStore: DataStore<Preferences>) {
 
+    /** The stored preferences; a file that cannot be read counts as empty (APP.md section 10). */
+    private val readable: Flow<Preferences> = dataStore.data.catch { cause ->
+        if (cause is IOException) emit(emptyPreferences()) else throw cause
+    }
+
     /** True exactly when [load] would return a game. */
-    val hasSavedGame: Flow<Boolean> = dataStore.data.map { decodeSavedGame(it[SAVED_GAME_KEY]) != null }
+    val hasSavedGame: Flow<Boolean> = readable.map { decodeSavedGame(it.savedGameText()) != null }
 
     /** Replaces any stored saved game with [game]. */
     suspend fun save(game: SavedGame) {
@@ -167,11 +173,18 @@ class SavedGameRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     /** The stored saved game, or null when there is none or it cannot be read. */
-    suspend fun load(): SavedGame? = decodeSavedGame(dataStore.data.first()[SAVED_GAME_KEY])
+    suspend fun load(): SavedGame? = decodeSavedGame(readable.first().savedGameText())
 
     /** Removes the stored saved game. */
     suspend fun clear() {
         dataStore.edit { it.remove(SAVED_GAME_KEY) }
+    }
+
+    /** The stored text, or null when the value under the key has another type (APP.md section 10). */
+    private fun Preferences.savedGameText(): String? = try {
+        this[SAVED_GAME_KEY]
+    } catch (e: ClassCastException) {
+        null
     }
 
     private companion object {
