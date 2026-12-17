@@ -28,12 +28,20 @@ echo "Mutation score: $detected/$total ($((score / 10)).$((score % 10))%)"
 echo "Killed: $killed, timed out: $timed_out, survived: $survived, no coverage: $no_coverage"
 echo
 echo "Surviving mutants (class:line, status, mutator, description):"
-grep -E "status='(SURVIVED|NO_COVERAGE)'" "$report" \
-  | sed -E "s/.*status='([A-Z_]+)'.*<mutatedClass>([^<]*)<\/mutatedClass><mutatedMethod>([^<]*)<\/mutatedMethod>.*<lineNumber>([0-9]+)<\/lineNumber><mutator>[^<]*\.([A-Za-z_]+)<\/mutator>.*<description>([^<]*)<\/description>.*/\2:\4|\1|\3|\5|\6/" \
-  | sed 's/^dev\.stackfall\.engine\.//' \
-  | sort -t: -k1,1 -k2,2n \
-  | awk -F'|' '{
-      split($1, a, ":")
-      if (a[1] != cls) { cls = a[1]; print "\n" cls }
-      printf "  line %-4s %-12s %s: %s (%s)\n", a[2], $2, $3, $5, $4
-    }'
+# grep exits 1 when there are no survivors; that is a valid result, not a failure.
+survivors=$(
+  { grep -E "status='(SURVIVED|NO_COVERAGE)'" "$report" || true; } \
+    | sed -E "s/.*status='([A-Z_]+)'.*<mutatedClass>([^<]*)<\/mutatedClass><mutatedMethod>([^<]*)<\/mutatedMethod>.*<lineNumber>([0-9]+)<\/lineNumber><mutator>[^<]*\.([A-Za-z_]+)<\/mutator>.*<description>([^<]*)<\/description>.*/\2:\4|\1|\3|\5|\6/" \
+    | sed 's/^dev\.stackfall\.engine\.//' \
+    | sort -t: -k1,1 -k2,2n \
+    | awk -F'|' '{
+        split($1, a, ":")
+        if (a[1] != cls) { cls = a[1]; print "\n" cls }
+        printf "  line %-4s %-12s %s: %s (%s)\n", a[2], $2, $3, $5, $4
+      }'
+)
+if [ -z "$survivors" ]; then
+  echo "  none"
+else
+  echo "$survivors"
+fi

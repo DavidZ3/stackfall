@@ -41,8 +41,12 @@ inlined function in that case.
 | Line coverage of mutated classes | 100% |
 | Run time | 42 s for `./gradlew :engine:pitest` with a warm daemon (PIT itself about 38 s); 2 min 13 s on the first run (cold daemon, compile, downloads) |
 
-Survivors: 32 (18 equivalent, 14 gap). "Equivalent" means no test could fail, with the reason.
+Survivors: 32 (17 equivalent, 15 gap). "Equivalent" means no test could fail, with the reason.
 "Gap" means a test is missing. When in doubt a mutant is marked "gap".
+
+Note on the numbers: PIT's console line "Killed 391 (92%)" counts timed-out mutants as killed.
+This document reports them separately: 389 killed plus 2 timed out is the same 391 detected
+mutations (391/423 = 92.4%). The XML and `tools/pit_summary.sh` use the same split.
 
 ## Surviving mutants on main
 
@@ -109,7 +113,7 @@ Survivors: 32 (18 equivalent, 14 gap). "Equivalent" means no test could fail, wi
 
 | Line | Mutant | Verdict | Reason / missing test |
 |---|---|---|---|
-| 44 | `restore`: `require(preview.isNotEmpty())` removed | equivalent | An empty preview then reaches the constructor, whose `require(previewSize > 0)` throws the same exception type (only the message differs). |
+| 44 | `restore`: `require(preview.isNotEmpty())` removed | gap (low value) | Equivalent by exception type only (message differs): an empty preview then reaches the constructor, whose `require(previewSize > 0)` throws the same exception type. A test asserting the message would kill it. |
 
 ### Scoring.kt
 

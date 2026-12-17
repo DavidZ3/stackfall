@@ -125,3 +125,25 @@ given instead of a PR comment. Each finding must be concrete enough to become an
 For PRs that change `:engine`, also run `./gradlew :engine:pitest` and `tools/pit_summary.sh`
 (see [docs/MUTATION.md](docs/MUTATION.md)). Compare with `main`: the PR must not add surviving
 mutants in the lines it changed. A new survivor is a finding unless you can say why it is equivalent.
+
+Recipe (a cold `./gradlew :engine:pitest` takes about 2.5 minutes, so run it once per tree):
+
+```bash
+export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"   # AGENTS.md section 2
+cd /c/dev/stackfall && git fetch origin main <branch>
+git worktree add --detach ../stackfall-review-<pr> origin/<branch>     # PR head
+git worktree add --detach ../stackfall-review-<pr>-main origin/main   # baseline
+# Create local.properties in both worktrees first (AGENTS.md section 2), then for each tree:
+cd ../stackfall-review-<pr> && ./gradlew :engine:pitest && tools/pit_summary.sh > ../pit-pr.txt
+cd ../stackfall-review-<pr>-main && ./gradlew :engine:pitest && tools/pit_summary.sh > ../pit-main.txt
+cd .. && diff pit-main.txt pit-pr.txt
+```
+
+- Diff the two survivor lists, not only the score. Each new `SURVIVED` or `NO_COVERAGE` line on the
+  PR side (class, method, mutator) that is absent on main is a finding unless you can justify it as
+  equivalent.
+- Line numbers in the lists can shift when the PR edits a file. Match new survivors against
+  `git diff origin/main -U0 -- engine/src/main` to see whether they sit in changed lines.
+- Lines reported inside inlined stdlib functions are not file lines (see docs/MUTATION.md).
+- Keep the scratch `pit-*.txt` files in your review worktree folder or remove them afterwards.
+- Remove both worktrees when done: `git -C /c/dev/stackfall worktree remove --force ../stackfall-review-<pr>-main`.
