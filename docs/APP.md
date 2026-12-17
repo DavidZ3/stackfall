@@ -4,6 +4,10 @@ Single source of truth for the Android app module `:app`. Issues refer to sectio
 number ("APP.md section 5"). If an issue and this document disagree, stop and ask.
 Game rules live in `:engine` and are specified in [ENGINE.md](ENGINE.md).
 
+The game is named **Airis** (app label, menu title, text shown to the player). The repository, the
+Gradle modules, the package `dev.stackfall`, the applicationId and all code identifiers keep the
+name Stackfall; only the player-visible name changes (the rename is its own issue).
+
 ## 1. Module and packages
 
 - Gradle module `:app`. `namespace` and `applicationId` are both `dev.stackfall`
@@ -127,24 +131,24 @@ data class Palette(
 )
 ```
 
-`Palette.kt` defines `val DuskPalette` (default, dark) and, only if #40 is kept (pending owner decision), `val PaperPalette` (light).
+`Palette.kt` defines `val DuskPalette` (dark, the only palette; there is no light theme).
 
-| Key | Dusk | Paper |
-|---|---|---|
-| background | #12131F | #F6F1E7 |
-| wellBackground | #1A1C2C | #FFFDF8 |
-| gridLine | #26293D | #E7E0D2 |
-| wellBorder | #3A3F5C | #CFC6B4 |
-| text | #E8E6F0 | #2B2A33 |
-| textMuted | #9A98AC | #6B6878 |
-| accent | #F2B880 | #C8553D |
-| I | #00F0F0 | #00A8B8 |
-| O | #F0F000 | #D8B800 |
-| T | #A000F0 | #8A00D0 |
-| S | #00F000 | #00A800 |
-| Z | #F00000 | #D00000 |
-| J | #2060FF | #0040D8 |
-| L | #F0A000 | #E08800 |
+| Key | Dusk |
+|---|---|
+| background | #12131F |
+| wellBackground | #1A1C2C |
+| gridLine | #26293D |
+| wellBorder | #3A3F5C |
+| text | #E8E6F0 |
+| textMuted | #9A98AC |
+| accent | #F2B880 |
+| I | #00F0F0 |
+| O | #F0F000 |
+| T | #A000F0 |
+| S | #00F000 |
+| Z | #F00000 |
+| J | #2060FF |
+| L | #F0A000 |
 
 ## 6. Game screen layout (portrait)
 
@@ -297,7 +301,6 @@ Always call it on the application context (`context.applicationContext.dataStore
 | `sound` | Boolean | true | SettingsRepository |
 | `music` | Boolean | true | SettingsRepository |
 | `ghost` | Boolean | true | SettingsRepository |
-| `theme` | String (`DUSK` / `PAPER`) | `DUSK` | SettingsRepository |
 | `high_scores` | String (JSON list of `HighScore`) | `[]` | HighScoreRepository |
 | `saved_game` | String (JSON, or absent) | absent | SavedGameRepository |
 

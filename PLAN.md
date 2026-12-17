@@ -1,6 +1,6 @@
-# Stackfall: plan and strategy
+# Airis: plan and strategy
 
-Stackfall is a falling-block puzzle game for Android: seven four-cell pieces drop
+Airis (repository and package name: Stackfall) is a falling-block puzzle game for Android: seven four-cell pieces drop
 into a 10-wide well, the player moves and rotates them, and full rows clear.
 
 ## Identity and ground rules
@@ -9,7 +9,7 @@ The mechanics of the genre are fair game. The branding of the famous original is
 not, and its owners actively enforce their trademark and trade dress, especially on
 app stores. So:
 
-- Original name (Stackfall, a working title) everywhere: app name, package, icon, store text.
+- Name: **Airis** (decided, #38) for the app label, menu title and any text the player sees. The repository, package `dev.stackfall` and code identifiers keep the name Stackfall.
 - Look: our own palette and block style, but the classic per-piece colors are used (owner decision: this is a personal build).
 - Audio: our own generated sound effects; the music is a CC0 chiptune track (see docs/ASSETS.md), not a folk-tune theme.
 - In code, the pieces are just `Piece` / `PieceType` (I, O, T, S, Z, J, L as shape names).
@@ -136,11 +136,11 @@ source of truth for what is left; this table is the summary.
 | M2 | Playable | Canvas renders well, active piece, ghost, next queue, hold, score; a full game is playable on a phone (the early on-screen buttons were removed later, see Controls) |
 | M3 | Feel | Gesture controls, DAS/ARR tuning, line-clear animation, haptics |
 | M4 | Game shell | Main menu, pause/resume, game over screen, high scores, settings (haptics, sound, music, ghost on/off, DAS and ARR sliders; no controls section) |
-| M5 | Polish | Sound effects, music, app icon, splash; portrait only (no tablet or landscape layout). Color themes and dark mode (#40) and the accessibility pass (#43) are pending owner decision |
-| M6 | Release | Sideloaded debug APK from the rolling "Latest build" prerelease (#122, #124, #125). A Play Store listing (#47), a signed R8 release build (#46) and the upload keystore (#56) are pending owner decision |
+| M5 | Polish | Sound effects, music, app icon, splash; portrait only (no tablet or landscape layout), dark palette only (no light theme, no accessibility pass) |
+| M6 | Release | Sideloaded debug APK from the rolling "Latest build" prerelease (#122, #124, #125). No Play Store release and no signed release build (dropped) |
 
-Stretch goals after v1: T-spin detection and scoring, Sprint (40 lines, timed) and Zen
-modes, replays from input logs, controller support, statistics screen.
+Stretch goals after v1 (kept): T-spin detection and scoring (#48), Sprint (#49, 40 lines, timed) and Zen
+(#50) modes, statistics screen (#53). Dropped: replays, controller support (see Dropped below).
 
 ## Risks and how we handle them
 
@@ -151,20 +151,24 @@ modes, replays from input logs, controller support, statistics screen.
   one `GestureController`, unit-tested with synthetic touch sequences, plus DAS/ARR sliders in settings.
 - **Frame drops from Compose recomposition.** Mitigation: draw the well in a single
   `Canvas` reading the snapshot inside the draw phase, so only drawing reruns each frame.
-- **Trademark trouble on publishing.** Mitigation: the identity rules above.
+- **Trademark trouble if it is ever published.** Mitigation: the identity rules above (this is a personal build, so the risk is low).
 
 ## Open questions
 
 Tracked as `decision` issues:
 
-- Final name, Stackfall is a placeholder ([#38](https://github.com/DavidZ3/stackfall/issues/38)).
+- Decided: the game is named Airis ([#38](https://github.com/DavidZ3/stackfall/issues/38)).
 - Decided: gestures only, no buttons ([#27](https://github.com/DavidZ3/stackfall/issues/27)).
-- Personal sideload only, or a Play Store release ([#47](https://github.com/DavidZ3/stackfall/issues/47)). Pending owner decision; until then distribution is the sideloaded debug APK from the rolling prerelease.
+- Decided: personal sideload only ([#47](https://github.com/DavidZ3/stackfall/issues/47) closed as not planned).
 
-## Pending owner decision
+## Dropped (closed as not planned)
 
-These issues stay open but are not scheduled until the owner decides (personal build direction):
+Owner decisions for a personal build. These are not coming back unless the owner reopens them:
 
-- #40 Paper (light) theme and theme setting: only built if kept. The Settings screen (#36) gets a Theme section only then.
-- #43 Accessibility pass.
-- #46 Signed APKs on GitHub Releases, #56 upload keystore, #47 Play Store decision: distribution today is the sideloaded debug APK from the rolling "Latest build" prerelease (#125, with the shared debug key from #124).
+- #40 Paper (light) theme and theme setting, #43 accessibility pass.
+- #46 signed APKs on GitHub Releases, #56 upload keystore, #47 Play Store release, #96 R8 minified build check. Distribution is the sideloaded debug APK from the rolling "Latest build" prerelease (#125, shared debug key from #124).
+- #51 replays, #52 keyboard and game controller support, #4 first-run checkpoint.
+
+The stretch roadmap that is kept, one issue at a time after v1: #48 T-spins, #49 Sprint, #50 Zen, #53 lifetime statistics.
+
+Target device: a Samsung Galaxy S24+ (about 384 dp wide); development and tests run on the Pixel 8 emulator.
