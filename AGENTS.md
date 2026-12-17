@@ -126,7 +126,9 @@ Rules:
 - Owner names must be unique per running agent (`issue-<n>`, `review-<pr>`). Two live agents with
   the same owner silently share a slot.
 - A connected result XML with zero `<testcase` elements is a failed run, not a pass. Count them with
-  `grep -c "<testcase" <xml>` (per file, or summed over `build/outputs/androidTest-results/connected/**/*.xml`).
+  `grep -c "<testcase" "<xml>"` per file (quote the path: the device folder name contains spaces and
+  parentheses), or the total for a run with
+  `find app/build/outputs/androidTest-results/connected -name '*.xml' -exec cat {} + | grep -c "<testcase"`.
   Do not trust the `tests` attribute of `<testsuite>`: a reviewer saw it say tests="1" in a file that
   held 45 `<testcase>` elements. Zero testcases means redo the run.
 - "Instrumentation run failed ... Expected N tests, received M" (or "status -1") is an
