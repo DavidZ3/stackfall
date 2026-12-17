@@ -323,4 +323,7 @@ JSON uses `kotlinx.serialization` (`Json { ignoreUnknownKeys = true }`).
   `composeRule.mainClock.autoAdvance = false` first, then drive time explicitly with
   `composeRule.mainClock.advanceTimeByFrame()` / `advanceTimeBy(ms)` before asserting. Never
   work around it by removing the frame loop or using `waitForIdle` with auto-advance on.
+- Once the app starts on the menu (#32), a screen test reaches the game by clicking "Play": set
+  `autoAdvance = false` before the click, then `advanceTimeByFrame()` (a few times if needed)
+  until `onNodeWithTag("playfield")` exists. Never turn auto-advance back on while the game shows.
 - Anything that needs eyes on a real screen (feel, layout on a phone) is a `human` issue.
