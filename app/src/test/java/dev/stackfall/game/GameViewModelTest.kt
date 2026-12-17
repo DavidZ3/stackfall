@@ -390,35 +390,51 @@ class GameViewModelTest {
     }
 
     @Test
-    fun inputsQueuedWhilePausedAreNotReplayedOnResume() = runTest {
-        // Queued after the last frame and before pause(): no frame runs while paused, so only pause() or resume() can drop it.
-        val queuedBeforePause = newViewModel()
-        val receivedBeforePause = collectEvents(queuedBeforePause)
-        queuedBeforePause.start()
-        queuedBeforePause.advanceFrame(0)
-        queuedBeforePause.advanceFrame(16_000_000L)
-        queuedBeforePause.onInput(Input.HardDrop)
-        queuedBeforePause.pause()
-        val pausedActive = queuedBeforePause.state.value.active
-        receivedBeforePause.clear()
-        queuedBeforePause.resume()
-        queuedBeforePause.advanceFrame(32_000_000L)
-        assertEquals(pausedActive, queuedBeforePause.state.value.active)
-        assertEquals(emptyList<GameEvent>(), receivedBeforePause)
+    fun inputQueuedBeforePauseIsNotReplayedOnResume() = runTest {
+        // Queued after the last frame and before pause(), with no frame run while paused (the frame loop is cancelled on auto-pause).
+        val vm = newViewModel()
+        val received = collectEvents(vm)
+        vm.start()
+        vm.advanceFrame(0)
+        vm.advanceFrame(16_000_000L)
+        vm.onInput(Input.HardDrop)
+        vm.pause()
+        val pausedActive = vm.state.value.active
+        received.clear()
+        vm.resume()
+        vm.advanceFrame(32_000_000L)
+        assertEquals(pausedActive, vm.state.value.active)
+        assertEquals(emptyList<GameEvent>(), received)
+    }
 
-        // Queued while paused: resume() must not let it reach the first frame after resuming.
-        val queuedWhilePaused = newViewModel()
-        val receivedWhilePaused = collectEvents(queuedWhilePaused)
-        queuedWhilePaused.start()
-        queuedWhilePaused.advanceFrame(0)
-        queuedWhilePaused.advanceFrame(16_000_000L)
-        queuedWhilePaused.pause()
-        val pausedActiveSecond = queuedWhilePaused.state.value.active
-        queuedWhilePaused.onInput(Input.HardDrop)
-        receivedWhilePaused.clear()
-        queuedWhilePaused.resume()
-        queuedWhilePaused.advanceFrame(32_000_000L)
-        assertEquals(pausedActiveSecond, queuedWhilePaused.state.value.active)
-        assertEquals(emptyList<GameEvent>(), receivedWhilePaused)
+    @Test
+    fun inputQueuedWhilePausedIsNotReplayedOnResume() = runTest {
+        val vm = newViewModel()
+        val received = collectEvents(vm)
+        vm.start()
+        vm.advanceFrame(0)
+        vm.advanceFrame(16_000_000L)
+        vm.pause()
+        val pausedActive = vm.state.value.active
+        vm.onInput(Input.HardDrop)
+        received.clear()
+        vm.resume()
+        vm.advanceFrame(32_000_000L)
+        assertEquals(pausedActive, vm.state.value.active)
+        assertEquals(emptyList<GameEvent>(), received)
+    }
+
+    @Test
+    fun resumeWhilePlayingKeepsQueuedInputs() = runTest {
+        val vm = newViewModel()
+        val received = collectEvents(vm)
+        vm.start()
+        vm.advanceFrame(0)
+        vm.advanceFrame(16_000_000L)
+        vm.onInput(Input.MoveLeftPressed)
+        received.clear()
+        vm.resume()
+        vm.advanceFrame(32_000_000L)
+        assertEquals(listOf<GameEvent>(GameEvent.Moved), received)
     }
 }
