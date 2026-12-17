@@ -690,8 +690,9 @@ class SaveRestoreTest {
     }
 
     @Test
-    fun restoreAcceptsAZeroGravityAccumulator() {
+    fun restoreAcceptsZeroAndHugeGravityAccumulators() {
         assertRestoresAndTicks(validSaved().copy(gravityAccumulator = 0.0))
+        assertRestoresAndTicks(validSaved().copy(gravityAccumulator = Double.MAX_VALUE))
     }
 
     @Test
