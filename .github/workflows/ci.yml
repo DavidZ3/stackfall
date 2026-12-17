@@ -24,6 +24,9 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Sound effect generator tests
+        run: python3 tools/test_make_sfx.py
+
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Build, test, lint
