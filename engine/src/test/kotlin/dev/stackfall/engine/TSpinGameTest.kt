@@ -110,6 +110,9 @@ class TSpinGameTest {
         assertEquals(GameEvent.HardDropped(0), events[0])
         assertTrue(events[1] is GameEvent.PieceLocked)
         assertEquals(GameEvent.TSpin(TSpinKind.FULL, 2), events[2])
+        val tSpin = events[2] as GameEvent.TSpin
+        assertEquals(TSpinKind.FULL, tSpin.kind)
+        assertEquals(2, tSpin.lines)
         assertEquals(GameEvent.LinesCleared(listOf(0, 1), 1200, 0, false), events[3])
         assertTrue(events[4] is GameEvent.Spawned)
         assertEquals(17L + 1200L, result.snapshot.score)
