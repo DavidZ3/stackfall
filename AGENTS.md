@@ -12,6 +12,8 @@ You are implementing one GitHub issue in this repo. Follow these steps exactly.
    `gh api -X PATCH repos/DavidZ3/stackfall/pulls/<pr> -f body="..."`.)
 2. Read every doc section the issue links to (`docs/ENGINE.md`, `docs/APP.md`).
    Those docs are the spec. Do not invent behavior that is not written down.
+   Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the modules fit together, and follow the
+   decision records in [docs/adr/](docs/adr/README.md); a change that contradicts an ADR needs a new ADR.
 3. Check the issue's **Depends on** list. Every listed issue must be closed:
    `gh issue view <n> --repo DavidZ3/stackfall --json state`. If one is still open, stop and
    report that you are blocked. Do not implement the dependency yourself.
