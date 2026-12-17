@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.stackfall.MainActivity
 import dev.stackfall.engine.GameStatus
+import dev.stackfall.engine.PieceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -41,6 +42,7 @@ class GameGesturesTest {
         advanceFramesUntil { viewModel.state.value.status == GameStatus.PLAYING }
         // One frame to measure the playfield (sets the cell size), one to apply the change.
         repeat(SETTLE_FRAMES) { composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS) }
+        ensureRotatablePiece()
     }
 
     @Test
@@ -49,6 +51,7 @@ class GameGesturesTest {
 
         composeRule.onNodeWithTag(PLAYFIELD).performTouchInput {
             down(center)
+            advanceEventTime(TAP_HOLD_MS)
             up()
         }
         composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
@@ -64,6 +67,7 @@ class GameGesturesTest {
 
         composeRule.onNodeWithTag(GESTURE_AREA_TAG).performTouchInput {
             down(target)
+            advanceEventTime(TAP_HOLD_MS)
             up()
         }
         composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
@@ -79,6 +83,7 @@ class GameGesturesTest {
 
         composeRule.onNodeWithTag(GESTURE_AREA_TAG).performTouchInput {
             down(target)
+            advanceEventTime(TAP_HOLD_MS)
             up()
         }
         composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
@@ -94,6 +99,7 @@ class GameGesturesTest {
 
         composeRule.onNodeWithTag(GESTURE_AREA_TAG).performTouchInput {
             down(Offset(area.width * 0.2f, area.height / 2f))
+            advanceEventTime(TAP_HOLD_MS)
             up()
         }
         composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
@@ -110,6 +116,7 @@ class GameGesturesTest {
 
         composeRule.onNodeWithTag(GESTURE_AREA_TAG).performTouchInput {
             down(Offset(area.width / 2f, gapY))
+            advanceEventTime(TAP_HOLD_MS)
             up()
         }
         composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
@@ -172,6 +179,19 @@ class GameGesturesTest {
         assertNotNull(after.active)
     }
 
+    /**
+     * An O piece never rotates (ENGINE.md), and the first piece of a game is random. The rotation
+     * tests therefore start new games until the active piece can rotate. Each restart uses a new seed.
+     */
+    private fun ensureRotatablePiece() {
+        repeat(MAX_RESTARTS) {
+            if (checkNotNull(viewModel.state.value.active).type != PieceType.O) return
+            composeRule.runOnIdle { viewModel.restart() }
+            composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
+        }
+        throw AssertionError("no rotatable active piece after $MAX_RESTARTS restarts")
+    }
+
     private fun advanceFramesUntil(condition: () -> Boolean) {
         repeat(MAX_FRAMES) {
             if (condition()) return
@@ -194,8 +214,10 @@ class GameGesturesTest {
         const val WELL_COLUMNS = 10
         const val DRAG_CELLS = 3.5f
         const val COLUMN_GAP_DP = 8f
-        const val MAX_FRAMES = 120
-        const val SETTLE_FRAMES = 3
+        const val TAP_HOLD_MS = 50L
         const val INPUT_SETTLE_MS = 100L
+        const val MAX_FRAMES = 120
+        const val MAX_RESTARTS = 50
+        const val SETTLE_FRAMES = 3
     }
 }

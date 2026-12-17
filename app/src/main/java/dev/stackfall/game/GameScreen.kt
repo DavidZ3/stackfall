@@ -127,7 +127,7 @@ fun GameScreen(viewModel: GameViewModel = viewModel(), palette: Palette = DuskPa
 }
 
 private const val NEXT_PREVIEW_COUNT = 5
+private val SIDE_COLUMN_WIDTH = 56.dp
 
 /** Test tag of the middle Row, the gesture area (hold column, well, next column). */
 internal const val GESTURE_AREA_TAG = "gestureArea"
-private val SIDE_COLUMN_WIDTH = 56.dp

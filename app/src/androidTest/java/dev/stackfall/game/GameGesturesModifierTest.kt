@@ -98,17 +98,19 @@ class GameGesturesModifierTest {
         composeRule.runOnIdle { cellWidth.floatValue = CELL_PX }
         composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
 
+        // Pointer 1 is the tracked one (it goes down first). Pointer 0 is the intruder: it has the
+        // lower id, so it comes first in the event's change list, and it drags five cells right.
         composeRule.onNodeWithTag(HOST_TAG).performTouchInput {
-            down(0, center)
-            down(1, center + Offset(0f, CELL_PX * 2f))
+            down(1, center)
+            down(0, center + Offset(0f, CELL_PX * 2f))
             move()
-            moveTo(1, center + Offset(CELL_PX * 5f, CELL_PX * 2f))
+            moveTo(0, center + Offset(CELL_PX * 5f, CELL_PX * 2f))
             move()
-            moveTo(0, center + Offset(CELL_PX * 3.5f, 0f))
-            move()
-            up(1)
+            moveTo(1, center + Offset(CELL_PX * 3.5f, 0f))
             move()
             up(0)
+            move()
+            up(1)
         }
         composeRule.mainClock.advanceTimeBy(INPUT_SETTLE_MS)
 
