@@ -286,17 +286,27 @@ class SoundFileTest(unittest.TestCase):
 
 class GeneratorTest(unittest.TestCase):
 
-    def test_lock_noise_is_only_in_the_first_15_ms_and_at_most_0_1(self):
-        # Compare the lock recipe with and without its noise, before normalization.
+    def test_lock_noise_is_only_in_the_first_15_ms_and_at_most_0_1_times_the_gain(self):
+        # The noise is added before the gain, so with and without noise the difference at each sample
+        # is noise * gain(i). Each sample must be within 0.1 * gain(i) of the noise-free signal.
         recipe = make_sfx.RECIPES["sfx_lock"]
         with_noise = make_sfx.render_signal(recipe)
         without_noise = make_sfx.render_signal(recipe._replace(noise=None))
+        total = len(with_noise)
         diff = [abs(a - b) for a, b in zip(with_noise, without_noise)]
         split = ms_to_index(15)
         self.assertEqual(max(diff[split:]), 0.0)
+        ratios = []
+        for index in range(split):
+            gain = make_sfx.envelope_gain(recipe, index, total)
+            self.assertLessEqual(diff[index], 0.1 * gain + 1e-9, index)
+            if gain > 0.01:
+                ratios.append(diff[index] / gain)
+        # The largest of about 660 uniform draws is well above 0.99 of full amplitude, so the peak
+        # ratio must reach 0.1 (with a small margin); a lower noise amplitude fails here.
+        self.assertGreater(max(ratios), 0.099)
         self.assertGreater(max(diff[:split]), 0.02)
         self.assertGreater(max(diff[split - ms_to_index(3): split]), 0.02)
-        self.assertLessEqual(max(diff[:split]), 0.1 + 1e-9)
 
     def test_committed_files_match_golden_hashes(self):
         for name in DURATION_MS:

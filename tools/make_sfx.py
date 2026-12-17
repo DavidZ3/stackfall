@@ -67,7 +67,7 @@ def _oscillator(shape, phase):
     return math.sin(phase)
 
 
-def _envelope(recipe, index, total):
+def envelope_gain(recipe, index, total):
     """Gain for sample index (0-based) of a file with total samples, including the 5 ms fades."""
     fade = ms_to_samples(FADE_MS)
     gain = min(1.0, index / fade, (total - 1 - index) / fade)
@@ -102,7 +102,7 @@ def render_signal(recipe):
             value = _oscillator(seg.shape, phase)
             if index < noise_end:
                 value += noise_amp * rng.uniform(-1.0, 1.0)
-            signal.append(value * _envelope(recipe, index, total))
+            signal.append(value * envelope_gain(recipe, index, total))
             index += 1
     return signal
 

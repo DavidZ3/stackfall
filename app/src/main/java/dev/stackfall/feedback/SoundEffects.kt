@@ -26,16 +26,20 @@ class SoundEffects(context: Context) {
         )
         .build()
 
-    /** Maps each raw resource id to the [SoundPool] sample id it was loaded as. */
-    private val sampleIds: Map<Int, Int> = RAW_IDS.associateWith { soundPool.load(context, it, 1) }
-
     /** Raw resource id to sample id, for the samples that have finished loading. */
     private val loaded = HashMap<Int, Int>()
 
+    /** Sample id to raw resource id, for every sample requested in init. */
+    private val rawIdBySample = HashMap<Int, Int>()
+
     init {
+        // The listener must be registered before the first load() call: a sample that finishes
+        // loading before the listener exists would never be marked as loaded.
         soundPool.setOnLoadCompleteListener { _, sampleId, status ->
-            if (status != 0) return@setOnLoadCompleteListener
-            sampleIds.entries.firstOrNull { it.value == sampleId }?.let { loaded[it.key] = sampleId }
+            if (status == 0) rawIdBySample[sampleId]?.let { loaded[it] = sampleId }
+        }
+        for (rawId in RAW_IDS) {
+            rawIdBySample[soundPool.load(context, rawId, 1)] = rawId
         }
     }
 
