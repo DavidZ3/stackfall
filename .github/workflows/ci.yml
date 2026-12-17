@@ -34,11 +34,13 @@ jobs:
           chmod +x gradlew
           ./gradlew test lint assembleDebug --stacktrace
 
-      - name: Upload debug APK
+      - name: Upload debug APK (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: app-debug
+          name: stackfall-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
           if-no-files-found: error
 
       - name: Upload lint report
