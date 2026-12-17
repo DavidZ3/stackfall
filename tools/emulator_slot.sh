@@ -4,8 +4,10 @@
 #   bash tools/emulator_slot.sh acquire <owner>     (or: source tools/emulator_slot.sh acquire <owner>)
 #       Takes the first free slot (slot 1, 2, ... up to $EMU_SLOTS, default 3), polling every
 #       20 s and giving up after 90 minutes. Writes "<owner> <date>" to the lock's owner file,
-#       boots the slot's emulator if adb does not list its serial, waits for sys.boot_completed,
-#       and prints  SLOT=<k> SERIAL=<serial>  as the LAST line of stdout (progress goes to
+#       boots the slot's emulator if adb does not list its serial, waits until
+#       sys.boot_completed is 1 and `pm path android` reports a package (so the first connected
+#       run cannot start before PackageManager is up), and prints
+#       SLOT=<k> SERIAL=<serial>  as the LAST line of stdout (progress goes to
 #       stderr). When sourced it also exports EMU_SLOT, ANDROID_SERIAL and ADB.
 #       A second acquire by the same owner returns the slot that owner already holds.
 #       If anything fails after the lock was taken, the lock is released again.
@@ -86,7 +88,8 @@ _emu_start() {  # $1 = slot, $2 = sdk dir
 _emu_wait_boot() {  # $1 = adb, $2 = serial
     local waited=0 limit="${EMU_BOOT_TIMEOUT_SECONDS:-600}"
     while [ "$waited" -lt "$limit" ]; do
-        if [ "$("$1" -s "$2" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+        if [ "$("$1" -s "$2" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] \
+            && "$1" -s "$2" shell pm path android 2>/dev/null | tr -d '\r' | grep -q '^package:'; then
             return 0
         fi
         sleep 2
